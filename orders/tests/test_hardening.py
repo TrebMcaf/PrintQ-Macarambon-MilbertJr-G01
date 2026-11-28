@@ -87,3 +87,6 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         self.client.force_login(self.student)
         resp = self.client.get(reverse("orders:confirm_order"), follow=True)
         self.assertContains(resp, "no order waiting")
+
+    def test_pages_load_the_double_submit_guard(self):
+        self.assertContains(self.client.get(reverse("accounts:login")), "js/forms.js")
