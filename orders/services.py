@@ -1,6 +1,7 @@
 """Order business logic. Views call these functions; they never write order rows directly."""
 import secrets
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -9,9 +10,21 @@ from django.utils import timezone
 
 from catalog.models import PrintRate, Shop
 
-from .models import ALLOWED_TRANSITIONS, BindingType, Order, OrderItem, OrderStatusLog, Status
+from . import storage
+from .models import (ALLOWED_TRANSITIONS, BindingType, Order, OrderItem, OrderStatusLog, PendingUpload,
+                     Status)
 
 MAX_FILE_MB = Decimal("25.00")
+UPLOAD_MAX_AGE = timedelta(hours=24)  # an unconfirmed upload older than this is deleted
+PURGE_BATCH = 20
+
+
+class DraftAlreadyPlaced(ValidationError):
+    """This draft has already become an order. Its files belong to that order."""
+
+
+class DraftExpired(ValidationError):
+    """The uploaded files of this draft are no longer waiting for an order."""
 
 
 @dataclass
@@ -157,3 +170,37 @@ def update_notes(order_id: int, user, notes: str) -> Order:
     order.notes = notes or None
     order.save(update_fields=["notes", "updated_at"])
     return order
+
+
+def record_upload(user, path: str) -> None:
+    """Remember a stored file until an order uses it or it is deleted."""
+    PendingUpload.objects.create(user=user, file_url=path)
+
+
+@transaction.atomic
+def confirm_draft(user, items: list[ItemSpec], notes: str = "") -> Order:
+    """Turn a draft into one order. Claiming the upload records first means a draft is used only once."""
+    paths = [i.file_url for i in items]
+    claimed, _ = PendingUpload.objects.filter(user=user, file_url__in=paths).delete()
+    if claimed != len(paths):
+        if OrderItem.objects.filter(order__user=user, file_url__in=paths).exists():
+            raise DraftAlreadyPlaced("This order has already been placed.")
+        raise DraftExpired("Your upload expired. Please upload the files again.")
+    return place_order(user, items, notes)
+
+
+@transaction.atomic
+def discard_uploads(paths) -> int:
+    """Delete files that no order uses, and their records. Never touches the files of a placed order."""
+    rows = list(PendingUpload.objects.select_for_update().filter(file_url__in=list(paths)))
+    if not rows or not storage.delete_files([r.file_url for r in rows]):
+        return 0  # nothing to do, or storage failed: keep the records so a later purge retries
+    PendingUpload.objects.filter(pk__in=[r.pk for r in rows]).delete()
+    return len(rows)
+
+
+def purge_abandoned_uploads(limit: int = PURGE_BATCH) -> int:
+    """Delete up to `limit` uploads that were never confirmed or discarded."""
+    old = PendingUpload.objects.filter(created_at__lt=timezone.now() - UPLOAD_MAX_AGE).order_by("created_at")
+    paths = list(old.values_list("file_url", flat=True)[:limit])
+    return discard_uploads(paths) if paths else 0

@@ -1,3 +1,4 @@
+import logging
 import os
 from decimal import Decimal
 
@@ -24,6 +25,7 @@ from .search import clean_query, clean_status, search_orders
 from .services import ItemSpec
 
 DRAFT_KEY = "printq_draft"
+logger = logging.getLogger(__name__)
 
 
 def _error_text(exc):
@@ -86,6 +88,7 @@ def live(request):
 @student_required
 def new_order(request):
     if DRAFT_KEY in request.session:
+        messages.info(request, "You have an order waiting for confirmation. Place it or discard it first.")
         return redirect("orders:confirm_order")
     shop = Shop.current()
     if shop is not None and not shop.is_active:
@@ -94,12 +97,17 @@ def new_order(request):
         formset = DocumentFormSet(request.POST, request.FILES, prefix="docs")
         notes_form = NotesForm(request.POST)
         if formset.is_valid() and notes_form.is_valid():
+            try:
+                services.purge_abandoned_uploads()
+            except Exception:  # housekeeping must never block a new order
+                logger.exception("Could not purge abandoned uploads")
             items, uploaded = [], []
             try:
                 for form in formset.filled_forms():
                     f = form.cleaned_data["file"]
                     path = storage.build_object_path(request.user.pk)
                     uploaded.append(path)
+                    services.record_upload(request.user, path)  # first, so a crash leaves a trace
                     storage.upload_file(f, path)
                     items.append({
                         "rate_id": form.cleaned_data["rate"].pk,
@@ -111,7 +119,7 @@ def new_order(request):
                         "binding_type": form.cleaned_data["binding_type"],
                     })
             except (storage.StorageError, OSError):
-                storage.delete_files(uploaded)
+                services.discard_uploads(uploaded)
                 messages.error(request, "Upload failed. Please try again.")
             else:
                 request.session[DRAFT_KEY] = {"notes": notes_form.cleaned_data["notes"], "items": items}
@@ -127,26 +135,28 @@ def new_order(request):
 def confirm_order(request):
     draft = request.session.get(DRAFT_KEY)
     if not draft:
+        messages.info(request, "There is no order waiting to be confirmed.")
         return redirect("orders:new_order")
     specs = _draft_specs(draft)
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "discard":
             request.session.pop(DRAFT_KEY, None)
-            storage.delete_files(_draft_paths(draft))
+            services.discard_uploads(_draft_paths(draft))
             messages.info(request, "Draft discarded.")
             return redirect("orders:new_order")
         if action == "confirm":
             request.session.pop(DRAFT_KEY, None)
             try:
-                order = services.place_order(request.user, specs, draft["notes"])
+                order = services.confirm_draft(request.user, specs, draft["notes"])
+            except services.DraftAlreadyPlaced:
+                order = Order.objects.filter(user=request.user, items__file_url__in=_draft_paths(draft)).first()
+                messages.info(request, f"Order {order.tracking_code} was already placed.")
+                return redirect("orders:order_detail", order_id=order.pk)
             except (ValidationError, PermissionDenied) as exc:
-                storage.delete_files(_draft_paths(draft))
+                services.discard_uploads(_draft_paths(draft))
                 messages.error(request, _error_text(exc))
                 return redirect("orders:new_order")
-            except Exception:
-                storage.delete_files(_draft_paths(draft))
-                raise
             messages.success(request, f"Order {order.tracking_code} placed.")
             return redirect("orders:order_detail", order_id=order.pk)
         return HttpResponseBadRequest("Unknown action.")
@@ -154,7 +164,7 @@ def confirm_order(request):
         lines, total = services.quote_items(specs)
     except ValidationError as exc:
         request.session.pop(DRAFT_KEY, None)
-        storage.delete_files(_draft_paths(draft))
+        services.discard_uploads(_draft_paths(draft))
         messages.error(request, _error_text(exc))
         return redirect("orders:new_order")
     for line in lines:

@@ -96,7 +96,7 @@ Printing never depends on the QR code.
    python manage.py seed
    ```
 
-`db_status` shows which database the app is connected to and whether all six PrintQ tables exist.
+`db_status` shows which database the app is connected to and whether all seven PrintQ tables exist.
 If `DATABASE_URL` is empty, the app uses a local SQLite file, but only while `DJANGO_DEBUG=1`.
 
 Never commit `.env`. It is already listed in `.gitignore`.
