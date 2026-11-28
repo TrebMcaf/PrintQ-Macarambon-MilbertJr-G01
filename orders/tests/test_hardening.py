@@ -11,8 +11,9 @@ from django.utils import timezone
 from accounts.models import Role, User
 from catalog.models import ColorMode, PaperSize, PrintRate, Shop
 from orders import services
-from orders.models import PendingUpload
+from orders.models import Order, PendingUpload
 from orders.tests.utils import LocalStorageTestMixin, make_pdf
+from orders.views import DRAFT_KEY
 
 PASSWORD = "Str0ng-pass-99"
 
@@ -41,6 +42,9 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
     def files(self):
         return list(self.media_root.rglob("*.pdf"))
 
+    def confirm(self):
+        return self.client.post(reverse("orders:confirm_order"), {"action": "confirm"})
+
     def test_abandoned_upload_is_deleted(self):
         pending = self.upload()
         PendingUpload.objects.filter(pk=pending.pk).update(created_at=timezone.now() - timedelta(hours=25))
@@ -58,3 +62,28 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         with patch("orders.services.storage.delete_files", return_value=False):
             self.assertEqual(services.discard_uploads([pending.file_url]), 0)
         self.assertTrue(PendingUpload.objects.filter(pk=pending.pk).exists())
+
+    def test_second_confirm_creates_one_order(self):
+        self.upload()
+        draft = self.client.session[DRAFT_KEY]
+        self.confirm()
+        session = self.client.session
+        session[DRAFT_KEY] = draft  # the second request read the session before the first one saved it
+        session.save()
+        resp = self.confirm()
+        order = Order.objects.get()
+        self.assertRedirects(resp, reverse("orders:order_detail", args=[order.pk]))
+        self.assertEqual(len(self.files()), 1)  # the placed order keeps its file
+
+    def test_expired_draft_asks_to_upload_again(self):
+        pending = self.upload()
+        services.discard_uploads([pending.file_url])
+        resp = self.client.post(reverse("orders:confirm_order"), {"action": "confirm"}, follow=True)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertNotIn(DRAFT_KEY, self.client.session)
+        self.assertContains(resp, "upload")
+
+    def test_confirm_without_draft_explains_why(self):
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse("orders:confirm_order"), follow=True)
+        self.assertContains(resp, "no order waiting")

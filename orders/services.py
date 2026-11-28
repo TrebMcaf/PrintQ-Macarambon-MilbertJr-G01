@@ -19,6 +19,14 @@ UPLOAD_MAX_AGE = timedelta(hours=24)  # an unconfirmed upload older than this is
 PURGE_BATCH = 20
 
 
+class DraftAlreadyPlaced(ValidationError):
+    """This draft has already become an order. Its files belong to that order."""
+
+
+class DraftExpired(ValidationError):
+    """The uploaded files of this draft are no longer waiting for an order."""
+
+
 @dataclass
 class ItemSpec:
     rate_id: int
@@ -167,6 +175,18 @@ def update_notes(order_id: int, user, notes: str) -> Order:
 def record_upload(user, path: str) -> None:
     """Remember a stored file until an order uses it or it is deleted."""
     PendingUpload.objects.create(user=user, file_url=path)
+
+
+@transaction.atomic
+def confirm_draft(user, items: list[ItemSpec], notes: str = "") -> Order:
+    """Turn a draft into one order. Claiming the upload records first means a draft is used only once."""
+    paths = [i.file_url for i in items]
+    claimed, _ = PendingUpload.objects.filter(user=user, file_url__in=paths).delete()
+    if claimed != len(paths):
+        if OrderItem.objects.filter(order__user=user, file_url__in=paths).exists():
+            raise DraftAlreadyPlaced("This order has already been placed.")
+        raise DraftExpired("Your upload expired. Please upload the files again.")
+    return place_order(user, items, notes)
 
 
 @transaction.atomic

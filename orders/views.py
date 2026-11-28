@@ -18,7 +18,7 @@ from . import services, storage
 from .dashboards import queue_groups
 from .forms import DocumentFormSet, NotesForm
 from .live import change_message, live_context, parse_since, scope_for, version_for
-from .models import BindingType, Order, OrderItem, PendingUpload, Status
+from .models import BindingType, Order, OrderItem, Status
 from .qr import QR_STATUSES, qr_svg, track_url
 from .scan import parse_code
 from .search import clean_query, clean_status, search_orders
@@ -88,6 +88,7 @@ def live(request):
 @student_required
 def new_order(request):
     if DRAFT_KEY in request.session:
+        messages.info(request, "You have an order waiting for confirmation. Place it or discard it first.")
         return redirect("orders:confirm_order")
     shop = Shop.current()
     if shop is not None and not shop.is_active:
@@ -134,6 +135,7 @@ def new_order(request):
 def confirm_order(request):
     draft = request.session.get(DRAFT_KEY)
     if not draft:
+        messages.info(request, "There is no order waiting to be confirmed.")
         return redirect("orders:new_order")
     specs = _draft_specs(draft)
     if request.method == "POST":
@@ -146,15 +148,15 @@ def confirm_order(request):
         if action == "confirm":
             request.session.pop(DRAFT_KEY, None)
             try:
-                order = services.place_order(request.user, specs, draft["notes"])
+                order = services.confirm_draft(request.user, specs, draft["notes"])
+            except services.DraftAlreadyPlaced:
+                order = Order.objects.filter(user=request.user, items__file_url__in=_draft_paths(draft)).first()
+                messages.info(request, f"Order {order.tracking_code} was already placed.")
+                return redirect("orders:order_detail", order_id=order.pk)
             except (ValidationError, PermissionDenied) as exc:
                 services.discard_uploads(_draft_paths(draft))
                 messages.error(request, _error_text(exc))
                 return redirect("orders:new_order")
-            except Exception:
-                services.discard_uploads(_draft_paths(draft))
-                raise
-            PendingUpload.objects.filter(file_url__in=_draft_paths(draft)).delete()
             messages.success(request, f"Order {order.tracking_code} placed.")
             return redirect("orders:order_detail", order_id=order.pk)
         return HttpResponseBadRequest("Unknown action.")
