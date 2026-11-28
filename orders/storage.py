@@ -160,8 +160,11 @@ def upload_file(fileobj, object_path: str) -> str:
     return object_path
 
 
-def delete_files(object_paths: list[str]) -> None:
+def delete_files(object_paths: list[str]) -> bool:
+    """Delete stored files. Returns False (and logs why) if storage could not do it."""
     try:
         get_backend().delete(list(object_paths))
     except (StorageError, OSError):
         logger.exception("Could not delete files %s", object_paths)
+        return False
+    return True

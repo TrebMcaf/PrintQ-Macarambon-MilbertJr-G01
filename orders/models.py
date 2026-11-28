@@ -124,3 +124,19 @@ class OrderStatusLog(models.Model):
         if self.pk:
             raise ValueError("Status logs are immutable.")
         super().save(*args, **kwargs)
+
+
+class PendingUpload(models.Model):
+    """A stored file that no order uses yet. Removed when its order is placed or the file is deleted."""
+
+    upload_id = models.AutoField(primary_key=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                             db_column="user_id", related_name="pending_uploads")
+    file_url = models.CharField(max_length=500, unique=True, help_text="Object path in the private storage bucket")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "pending_uploads"
+
+    def __str__(self):
+        return self.file_url
