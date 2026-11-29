@@ -134,9 +134,9 @@ def transition_status(order_id: int, new_status: str, user) -> Order:
         raise ValidationError(f"Cannot move order from {current} to {new}.")
 
     if new == Status.CANCELLED:
-        # BR-12: students may cancel only their own PENDING orders.
-        if user.is_student and order.user_id != user.pk:
-            raise PermissionDenied("You can only cancel your own orders.")
+        # BR-12: only the student who placed a PENDING order may cancel it.
+        if not user.is_student or order.user_id != user.pk:
+            raise PermissionDenied("Only the student who placed this order can cancel it.")
     elif not user.is_operator:
         raise PermissionDenied("Only operators can advance orders.")
 
