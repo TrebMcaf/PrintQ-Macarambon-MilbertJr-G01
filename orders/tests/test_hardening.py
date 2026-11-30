@@ -106,3 +106,17 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         self.assertEqual(order.status, Status.PENDING)
         with self.assertRaises(PermissionDenied):
             services.cancel_order(order.pk, self.admin)
+
+    def test_track_requires_login(self):
+        resp = self.client.get(reverse("orders:track"))
+        self.assertRedirects(resp, f"{reverse('accounts:login')}?next={reverse('orders:track')}")
+
+    def test_student_cannot_track_another_students_order(self):
+        order = self.make_order()
+        url, params = reverse("orders:track"), {"code": order.tracking_code}
+        self.client.force_login(self.other)
+        self.assertContains(self.client.get(url, params), "Order not found")
+        self.client.force_login(self.student)
+        self.assertContains(self.client.get(url, params), "Pending")
+        self.client.force_login(self.operator)
+        self.assertContains(self.client.get(url, params), "Open order")

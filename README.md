@@ -51,7 +51,7 @@ and the templates in `templates/orders/`. Every order belongs to the student who
 | Operation | In the app | Who |
 |---|---|---|
 | Create | New order, then the confirmation page | Student |
-| Read | My orders (with search and status filter), order details, operator queue (with search), Track page | Student (own orders), operator (all), anyone with a code (Track) |
+| Read | My orders (with search and status filter), order details, operator queue (with search), Track page | Student (own orders), operator and admin (all) |
 | Update | Advance the status; edit the notes of a pending order | Operator; student (own pending orders) |
 | Delete | Cancel a pending order. Orders are never removed, so the audit log stays complete | Student (own pending orders) |
 

@@ -1,7 +1,7 @@
 """QR codes for orders.
 
-The code encodes the public tracking link, so any phone camera opens the tracking page, and the operator
-scanner can read the tracking code out of it. It carries nothing that the Track page does not already show.
+The code encodes the tracking link, so a phone camera opens the tracking page (after login), and the
+operator scanner can read the tracking code out of it. It carries only the tracking code.
 """
 import segno
 from django.urls import reverse
@@ -14,7 +14,7 @@ QR_STATUSES = (Status.PENDING, Status.PRINTING, Status.READY)
 
 
 def track_url(request, order) -> str:
-    """Absolute link to the public tracking page for this order (works behind the HTTPS proxy too)."""
+    """Absolute link to the tracking page for this order (works behind the HTTPS proxy too)."""
     return f"{request.build_absolute_uri(reverse('orders:track'))}?code={order.tracking_code}"
 
 

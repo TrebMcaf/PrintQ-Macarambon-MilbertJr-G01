@@ -104,11 +104,10 @@ def main():
     anon = Client(base)
     expect(anon, "/accounts/login/")
     expect(anon, "/accounts/signup/")
-    expect(anon, "/orders/track/")
+    expect(anon, "/orders/track/", lands_on="/accounts/login/", label="GET /orders/track/ requires login")
     expect(anon, "/static/css/app.css", label="GET /static/css/app.css (static files served)")
     expect(anon, "/", lands_on="/accounts/login/", label="GET / sends visitors to login")
     expect(anon, "/manage/", lands_on="/accounts/login/", label="GET /manage/ requires login")
-    expect(anon, "/orders/track/?code=PQ-0000-0000", contains="not found", label="tracking an unknown code")
 
     admin_email, admin_pw = os.environ.get("SEED_ADMIN_EMAIL", "admin@printq.test"), os.environ.get("SEED_ADMIN_PASSWORD")
     if admin_pw:
@@ -125,6 +124,7 @@ def main():
         print("Operator")
         o = login(base, op_email, op_pw, "/dashboard/operator/")
         expect(o, "/orders/queue/")
+        expect(o, "/orders/track/?code=PQ-0000-0000", contains="not found", label="tracking an unknown code")
         expect(o, "/manage/", status=403, label="operator blocked from admin pages (403)")
         expect(o, "/dashboard/student/", status=403, label="operator blocked from student dashboard (403)")
     else:

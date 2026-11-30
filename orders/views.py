@@ -307,9 +307,13 @@ def shop_status(request):
     return redirect(nxt if safe else "home")
 
 
+@login_required
 def track(request):
     code = request.GET.get("code", "").strip().upper()
     order = None
     if code:
-        order = Order.objects.filter(tracking_code=code).first()
+        orders = Order.objects.filter(tracking_code=code)
+        if request.user.is_student:
+            orders = orders.filter(user=request.user)  # a student can track only their own orders
+        order = orders.first()
     return render(request, "orders/track.html", {"code": code, "order": order, "searched": bool(code)})
