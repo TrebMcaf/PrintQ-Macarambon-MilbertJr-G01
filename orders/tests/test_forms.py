@@ -88,9 +88,10 @@ class DocumentFormTests(TestCase):
             self.assertTrue(any("larger than" in e for e in form.errors["file"]))
 
     def test_garbage_after_header_rejected(self):
-        form = self._doc_form(self._upload("garbage.pdf", b"%PDF-1.4\nnot really a pdf"))
-        self.assertFalse(form.is_valid())
-        self.assertTrue(any("could not be read" in e for e in form.errors["file"]))
+        with self.assertLogs("pypdf", "WARNING"):  # pypdf reports the broken file
+            form = self._doc_form(self._upload("garbage.pdf", b"%PDF-1.4\nnot really a pdf"))
+            self.assertFalse(form.is_valid())
+            self.assertTrue(any("could not be read" in e for e in form.errors["file"]))
 
     def test_inactive_rate_rejected(self):
         form = self._doc_form(self._upload("doc.pdf", _make_pdf(1)), rate=self.inactive)

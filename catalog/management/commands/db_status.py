@@ -20,10 +20,11 @@ class Command(BaseCommand):
                 cur.execute(
                     "select count(*) from information_schema.tables "
                     "where table_schema = 'public' and table_name = any(%s)",
-                    [["users", "shops", "print_rates", "orders", "order_items", "order_status_logs"]],
+                    [["users", "shops", "print_rates", "orders", "order_items", "order_status_logs",
+                      "pending_uploads"]],
                 )
                 found = cur.fetchone()[0]
         except Exception as exc:  # report connection problems plainly
             raise CommandError(f"Could not connect: {exc}") from exc
         self.stdout.write(self.style.SUCCESS(f"Connected: {version.split(',')[0]}"))
-        self.stdout.write(f"PrintQ tables present: {found}/6" + ("" if found == 6 else "  → run: python manage.py migrate"))
+        self.stdout.write(f"PrintQ tables present: {found}/7" + ("" if found == 7 else "  → run: python manage.py migrate"))

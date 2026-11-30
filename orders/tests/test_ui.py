@@ -139,7 +139,7 @@ class BaseNavTests(SimpleTestCase):
 
     def test_logged_out_nav(self):
         html = render_to_string("base.html", {"user": SimpleNamespace(is_authenticated=False)})
-        self.assertIn("Track an order", html)
+        self.assertNotIn("Track an order", html)  # tracking needs a login
         self.assertIn("Log in", html)
         self.assertIn("Sign up", html)
         self.assertNotIn(">Dashboard<", html)

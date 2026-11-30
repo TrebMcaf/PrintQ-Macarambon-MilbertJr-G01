@@ -44,7 +44,6 @@
           </ul>
         {% else %}
           <ul class="navbar-nav ms-auto align-items-md-center">
-            <li class="nav-item"><a class="nav-link{% if n == 'track' %} active{% endif %}" href="{% url 'orders:track' %}"{% if n == 'track' %} aria-current="page"{% endif %}>Track an order</a></li>
             <li class="nav-item"><a class="nav-link{% if n == 'login' %} active{% endif %}" href="{% url 'accounts:login' %}"{% if n == 'login' %} aria-current="page"{% endif %}>Log in</a></li>
             <li class="nav-item"><a class="btn btn-primary btn-sm" href="{% url 'accounts:signup' %}"{% if n == 'signup' %} aria-current="page"{% endif %}>Sign up</a></li>
           </ul>
@@ -67,13 +66,14 @@
       {% if not shop.is_active %}<div>Online orders are paused.</div>{% endif %}
     {% endif %}
     <div>Pay at the counter when you pick up · Cash or e-wallet</div>
-    <div class="mt-1">
-      <a href="{% url 'orders:track' %}">Track an order</a>{% if user.is_authenticated and user.is_student %} · <a href="{% url 'orders:my_orders' %}">My orders</a>{% endif %}
-    </div>
+    {% if user.is_authenticated %}<div class="mt-1">
+      <a href="{% url 'orders:track' %}">Track an order</a>{% if user.is_student %} · <a href="{% url 'orders:my_orders' %}">My orders</a>{% endif %}
+    </div>{% endif %}
   </div>
 </footer>
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/forms.js' %}"></script>
 <script>
 (function () {
   window.PrintQ = window.PrintQ || {};

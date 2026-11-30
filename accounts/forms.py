@@ -1,15 +1,27 @@
-import re
-
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.forms import modelformset_factory
 
 from catalog.models import PrintRate, Shop
 
 from .models import Role, User
 from .services import check_account_change, is_locked
+
+
+EMAIL_TAKEN = "An account with this email already exists."
+
+
+def save_unique_email(form, save):
+    """Run `save`. If another request took the email first, report it on the form and return None."""
+    try:
+        with transaction.atomic():
+            return save()
+    except IntegrityError:
+        form.add_error("email", EMAIL_TAKEN)
+        return None
 
 
 class SignupForm(forms.ModelForm):
@@ -71,10 +83,7 @@ class ProfileForm(forms.ModelForm):
         return email
 
     def clean_phone_number(self):
-        phone = (self.cleaned_data.get("phone_number") or "").strip()
-        if phone and not re.fullmatch(r"[0-9+\-() ]{7,20}", phone):
-            raise forms.ValidationError("Enter a valid contact number.")
-        return phone or None
+        return (self.cleaned_data.get("phone_number") or "").strip() or None  # format: see the model
 
 
 class AdminUserForm(ProfileForm):
@@ -125,4 +134,5 @@ class ShopForm(forms.ModelForm):
         labels = {"is_active": "Accepting online orders", "contact_phone": "Contact phone"}
 
 
-RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False)
+RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False,
+                                   edit_only=True)  # rates are edited here, never created

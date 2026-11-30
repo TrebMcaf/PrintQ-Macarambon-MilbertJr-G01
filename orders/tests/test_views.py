@@ -32,7 +32,8 @@ class ViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, self.order.tracking_code)
 
-    def test_anonymous_track(self):
+    def test_owner_can_track_order(self):
+        self.client.force_login(self.student)
         self.assertEqual(self.client.get(reverse("orders:track")).status_code, 200)
         resp = self.client.get(reverse("orders:track"), {"code": self.order.tracking_code})
         self.assertContains(resp, "Pending")

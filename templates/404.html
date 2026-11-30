@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block content %}
+<div class="empty">
+  <h1>Page not found</h1>
+  <p class="text-muted">The page or record you asked for does not exist, or you cannot see it.</p>
+  <a class="btn btn-primary" href="{% url 'home' %}">Go to your home page</a>
+</div>
+{% endblock %}

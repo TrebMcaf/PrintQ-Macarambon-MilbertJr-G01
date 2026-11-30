@@ -1,5 +1,6 @@
 """PrintQ settings. Values come from environment variables (see .env.example)."""
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -7,8 +8,13 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me")
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or "dev-insecure-change-me"
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+if not DEBUG and not TESTING and SECRET_KEY in ("dev-insecure-change-me", "change-me"):
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a private value when DEBUG is off.")
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()
@@ -78,7 +84,7 @@ if DATABASE_URL:
         _db["DISABLE_SERVER_SIDE_CURSORS"] = True
         _db.setdefault("OPTIONS", {})["prepare_threshold"] = None
     DATABASES = {"default": _db}
-elif DEBUG:
+elif DEBUG or TESTING:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 else:
     from django.core.exceptions import ImproperlyConfigured
@@ -124,12 +130,15 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-        if DEBUG
+        if DEBUG or TESTING
         else "whitenoise.storage.CompressedManifestStaticFilesStorage"
     },
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+if TESTING:
+    WHITENOISE_AUTOREFRESH = True  # tests do not run collectstatic
 
 # --- PrintQ ---
 MAX_UPLOAD_MB = 25  # BR-06

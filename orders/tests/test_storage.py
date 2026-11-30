@@ -53,7 +53,8 @@ class LocalStorageTests(LocalStorageTestMixin, SimpleTestCase):
         self.assertRegex(build_object_path(7), r"^uploads/7/[0-9a-f]{32}\.pdf$")
 
     def test_delete_files_swallows_storage_error(self):
-        delete_files(["../evil"])  # must not raise
+        with self.assertLogs("orders.storage", "ERROR"):  # logged, not raised, and reported as a failure
+            self.assertFalse(delete_files(["../evil"]))
 
 
 class SupabaseSignedUrlTests(SimpleTestCase):
