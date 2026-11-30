@@ -76,6 +76,9 @@ jobs:
       - name: Run test suite
         run: python manage.py test --noinput --verbosity 2
 
+      - name: Run test suite with DEBUG off
+        run: DJANGO_DEBUG=0 python manage.py test --noinput
+
       - name: Create tables and seed data
         run: |
           python manage.py migrate --noinput
@@ -96,6 +99,14 @@ jobs:
             echo "Expected the app to refuse starting without DATABASE_URL when DEBUG is off"; exit 1
           fi
           grep -q "DATABASE_URL must point to PostgreSQL" guard.log
+
+      - name: Refuses to run without its own secret key when DEBUG is off
+        if: matrix.database == 'postgres'
+        run: |
+          if DJANGO_DEBUG=0 DJANGO_SECRET_KEY= python manage.py check > guard-key.log 2>&1; then
+            echo "Expected the app to refuse starting without DJANGO_SECRET_KEY when DEBUG is off"; exit 1
+          fi
+          grep -q "Set DJANGO_SECRET_KEY" guard-key.log
 
       - name: Show server log on failure
         if: failure()
