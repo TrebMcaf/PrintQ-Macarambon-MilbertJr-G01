@@ -9,7 +9,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.forms import SignupForm
+from accounts.forms import ShopForm, SignupForm
 from accounts.models import Role, User
 from catalog.models import ColorMode, PaperSize, PrintRate, Shop
 from orders import services
@@ -52,6 +52,14 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
 
     def confirm(self):
         return self.client.post(reverse("orders:confirm_order"), {"action": "confirm"})
+
+    def rate_post(self, **over):
+        data = {"section": "rates", "rates-TOTAL_FORMS": "1", "rates-INITIAL_FORMS": "1",
+                "rates-MIN_NUM_FORMS": "0", "rates-MAX_NUM_FORMS": "1000", "rates-0-rate_id": self.rate.pk,
+                "rates-0-price_per_page": "2.00", "rates-0-is_active": "on"}
+        data.update(over)
+        self.client.force_login(self.admin)
+        return self.client.post(reverse("admin_shop"), data)
 
     def test_abandoned_upload_is_deleted(self):
         pending = self.upload()
@@ -176,3 +184,22 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
                 patch.object(User, "validate_constraints", lambda *a, **k: None):
             resp = self.client.post(reverse("accounts:signup"), data)
         self.assertContains(resp, "already exists")
+
+    def test_invalid_phone_is_rejected_everywhere(self):
+        for value in ("abc!!", "-------", "123"):
+            signup = SignupForm({"email": "h-p@x.test", "full_name": "P", "phone_number": value,
+                                 "password1": PASSWORD, "password2": PASSWORD})
+            self.assertIn("phone_number", signup.errors, value)
+            shop = ShopForm({"name": "S", "location": "L", "contact_phone": value}, instance=self.shop)
+            self.assertIn("contact_phone", shop.errors, value)
+        self.assertTrue(ShopForm({"name": "S", "location": "L", "contact_phone": "0917 123-4567"},
+                                 instance=self.shop).is_valid())
+
+    def test_negative_price_shows_the_reason(self):
+        resp = self.rate_post(**{"rates-0-price_per_page": "-5"})
+        self.assertContains(resp, "greater than or equal to 0")
+
+    def test_tampered_rate_form_creates_nothing(self):
+        resp = self.rate_post(**{"rates-TOTAL_FORMS": "2", "rates-1-price_per_page": "1"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(PrintRate.objects.count(), 1)

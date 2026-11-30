@@ -1,5 +1,8 @@
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
+
+from accounts.validators import phone_validator
 
 
 class Shop(models.Model):
@@ -8,7 +11,7 @@ class Shop(models.Model):
     shop_id = models.AutoField(primary_key=True)
     name = models.CharField(max_length=150)
     location = models.CharField(max_length=255)
-    contact_phone = models.CharField(max_length=20, null=True, blank=True)
+    contact_phone = models.CharField(max_length=20, null=True, blank=True, validators=[phone_validator])
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -41,7 +44,7 @@ class PrintRate(models.Model):
     rate_id = models.AutoField(primary_key=True)
     paper_size = models.CharField(max_length=20, choices=PaperSize.choices)
     color_mode = models.CharField(max_length=10, choices=ColorMode.choices)
-    price_per_page = models.DecimalField(max_digits=6, decimal_places=2)
+    price_per_page = models.DecimalField(max_digits=6, decimal_places=2, validators=[MinValueValidator(0)])
     is_active = models.BooleanField(default=True)
 
     class Meta:

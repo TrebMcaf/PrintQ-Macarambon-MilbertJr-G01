@@ -7,7 +7,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import SetPasswordForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
@@ -216,7 +216,8 @@ def shop_settings(request):
         elif section == "rates":
             rate_formset = RateFormSet(request.POST, queryset=rates_qs, prefix="rates")
             if rate_formset.is_valid():
-                rate_formset.save()
+                with transaction.atomic():  # all rows are saved, or none
+                    rate_formset.save()
                 messages.success(request, "Print rates saved.")
                 return redirect("admin_shop")
             messages.error(request, "Please fix the errors below.")
