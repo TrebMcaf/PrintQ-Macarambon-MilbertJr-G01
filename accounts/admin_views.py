@@ -154,7 +154,7 @@ def user_password(request, user_id):
 def toggle_user_active(request, user_id):
     target = get_object_or_404(User, pk=user_id)
     nxt = request.POST.get("next", "")
-    safe = bool(nxt) and url_has_allowed_host_and_scheme(
+    safe = nxt.startswith("/") and url_has_allowed_host_and_scheme(
         nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure())
     dest = nxt if safe else "admin_users"
     new_active = not target.is_active

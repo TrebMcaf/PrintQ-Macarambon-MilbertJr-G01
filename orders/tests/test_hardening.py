@@ -157,3 +157,11 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
             with self.subTest(url=url):
                 self.client.force_login(user)
                 self.assertEqual(self.client.get(url, {key: "a\x00b"}).status_code, 200)
+
+    def test_unsafe_next_value_does_not_crash(self):
+        self.client.force_login(self.operator)
+        resp = self.client.post(reverse("orders:shop_status"), {"action": "pause", "next": "999"})
+        self.assertRedirects(resp, reverse("home"), fetch_redirect_response=False)
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("admin_toggle_active", args=[self.other.pk]), {"next": "999"})
+        self.assertRedirects(resp, reverse("admin_users"), fetch_redirect_response=False)
