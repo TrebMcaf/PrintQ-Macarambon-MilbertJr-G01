@@ -190,7 +190,7 @@ The business rules are enforced here:
 - [x] Order queue and tracking
 - [x] Edit notes on a pending order
 - [x] Search and filters
-- [x] Optional QR code and operator QR scanner (live camera not yet checked on a real phone or webcam)
+- [x] Optional QR code and operator QR scanner (live camera checked on a phone)
 - [x] Hardening: validation, access control, error pages, data integrity and automated tests
 - [x] Clean-up of uploads that never become orders
 - [ ] Daily sales report
