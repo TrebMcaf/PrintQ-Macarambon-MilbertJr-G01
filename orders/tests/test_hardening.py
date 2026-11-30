@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -120,3 +120,28 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         self.assertContains(self.client.get(url, params), "Pending")
         self.client.force_login(self.operator)
         self.assertContains(self.client.get(url, params), "Open order")
+
+    def test_unknown_url_shows_custom_404(self):
+        resp = self.client.get("/no-such-page/")
+        self.assertEqual(resp.status_code, 404)
+        self.assertTemplateUsed(resp, "404.html")
+
+    def test_server_error_shows_custom_500(self):
+        client = Client(raise_request_exception=False)
+        client.force_login(self.student)
+        with patch("orders.views.search_orders", side_effect=RuntimeError("boom")), \
+                self.assertLogs("django.request", "ERROR"):
+            resp = client.get(reverse("orders:my_orders"))
+        self.assertContains(resp, "Something went wrong", status_code=500)
+        self.assertNotContains(resp, "boom", status_code=500)
+
+    def test_wrong_role_shows_custom_403(self):
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse("orders:queue"))
+        self.assertEqual(resp.status_code, 403)
+        self.assertTemplateUsed(resp, "403.html")
+
+    def test_missing_csrf_token_shows_custom_page(self):
+        client = Client(enforce_csrf_checks=True)
+        resp = client.post(reverse("accounts:login"), {"username": "x", "password": "y"})
+        self.assertContains(resp, "This form expired", status_code=403)
