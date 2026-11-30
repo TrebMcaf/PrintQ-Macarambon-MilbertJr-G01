@@ -5,10 +5,11 @@ from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.forms import SignupForm
 from accounts.models import Role, User
 from catalog.models import ColorMode, PaperSize, PrintRate, Shop
 from orders import services
@@ -120,3 +121,58 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         self.assertContains(self.client.get(url, params), "Pending")
         self.client.force_login(self.operator)
         self.assertContains(self.client.get(url, params), "Open order")
+
+    def test_unknown_url_shows_custom_404(self):
+        resp = self.client.get("/no-such-page/")
+        self.assertEqual(resp.status_code, 404)
+        self.assertTemplateUsed(resp, "404.html")
+
+    def test_server_error_shows_custom_500(self):
+        client = Client(raise_request_exception=False)
+        client.force_login(self.student)
+        with patch("orders.views.search_orders", side_effect=RuntimeError("boom")), \
+                self.assertLogs("django.request", "ERROR"):
+            resp = client.get(reverse("orders:my_orders"))
+        self.assertContains(resp, "Something went wrong", status_code=500)
+        self.assertNotContains(resp, "boom", status_code=500)
+
+    def test_wrong_role_shows_custom_403(self):
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse("orders:queue"))
+        self.assertEqual(resp.status_code, 403)
+        self.assertTemplateUsed(resp, "403.html")
+
+    def test_missing_csrf_token_shows_custom_page(self):
+        client = Client(enforce_csrf_checks=True)
+        resp = client.post(reverse("accounts:login"), {"username": "x", "password": "y"})
+        self.assertContains(resp, "This form expired", status_code=403)
+
+    def test_null_character_in_search_does_not_crash(self):
+        for user, url, key in [
+            (self.student, reverse("orders:track"), "code"),
+            (self.student, reverse("orders:my_orders"), "q"),
+            (self.operator, reverse("orders:queue"), "q"),
+            (self.operator, reverse("operator_dashboard"), "q"),
+            (self.admin, reverse("admin_users"), "q"),
+        ]:
+            with self.subTest(url=url):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(url, {key: "a\x00b"}).status_code, 200)
+
+    def test_unsafe_next_value_does_not_crash(self):
+        self.client.force_login(self.operator)
+        resp = self.client.post(reverse("orders:shop_status"), {"action": "pause", "next": "999"})
+        self.assertRedirects(resp, reverse("home"), fetch_redirect_response=False)
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("admin_toggle_active", args=[self.other.pk]), {"next": "999"})
+        self.assertRedirects(resp, reverse("admin_users"), fetch_redirect_response=False)
+
+    def test_duplicate_email_submitted_at_once_shows_form_error(self):
+        data = {"email": "h-new@x.test", "full_name": "New", "phone_number": "",
+                "password1": PASSWORD, "password2": PASSWORD}
+        User.objects.create_user("h-new@x.test", PASSWORD, full_name="First")
+        with patch.object(SignupForm, "clean_email", lambda self: self.cleaned_data["email"]), \
+                patch.object(User, "validate_unique", lambda *a, **k: None), \
+                patch.object(User, "validate_constraints", lambda *a, **k: None):
+            resp = self.client.post(reverse("accounts:signup"), data)
+        self.assertContains(resp, "already exists")

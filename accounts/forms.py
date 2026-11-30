@@ -4,12 +4,26 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.forms import modelformset_factory
 
 from catalog.models import PrintRate, Shop
 
 from .models import Role, User
 from .services import check_account_change, is_locked
+
+
+EMAIL_TAKEN = "An account with this email already exists."
+
+
+def save_unique_email(form, save):
+    """Run `save`. If another request took the email first, report it on the form and return None."""
+    try:
+        with transaction.atomic():
+            return save()
+    except IntegrityError:
+        form.add_error("email", EMAIL_TAKEN)
+        return None
 
 
 class SignupForm(forms.ModelForm):

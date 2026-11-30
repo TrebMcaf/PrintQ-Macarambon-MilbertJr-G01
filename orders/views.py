@@ -302,14 +302,14 @@ def shop_status(request):
         return HttpResponseBadRequest("Unknown action.")
     shop.save(update_fields=["is_active"])
     nxt = request.POST.get("next", "")
-    safe = bool(nxt) and url_has_allowed_host_and_scheme(
+    safe = nxt.startswith("/") and url_has_allowed_host_and_scheme(
         nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure())
     return redirect(nxt if safe else "home")
 
 
 @login_required
 def track(request):
-    code = request.GET.get("code", "").strip().upper()
+    code = clean_query(request.GET.get("code")).upper()
     order = None
     if code:
         orders = Order.objects.filter(tracking_code=code)

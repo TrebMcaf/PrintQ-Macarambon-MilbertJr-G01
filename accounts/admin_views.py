@@ -7,6 +7,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import SetPasswordForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import IntegrityError
 from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,9 +18,10 @@ from django.views.decorators.http import require_POST
 
 from catalog.models import PrintRate, Shop
 from orders.models import Order, Status
+from orders.search import clean_query
 
 from .decorators import admin_required
-from .forms import AdminUserCreateForm, AdminUserForm, RateFormSet, ShopForm
+from .forms import EMAIL_TAKEN, AdminUserCreateForm, AdminUserForm, RateFormSet, ShopForm, save_unique_email
 from .models import Role, User
 from .services import apply_account_change, can_reset_password, is_locked
 
@@ -49,7 +51,7 @@ def admin_dashboard(request):
 
 @admin_required
 def user_list(request):
-    q = request.GET.get("q", "").strip()
+    q = clean_query(request.GET.get("q"))
     r = request.GET.get("role", "")
     role = r if r in Role.values else ""
     s = request.GET.get("status", "")
@@ -102,9 +104,10 @@ def user_detail(request, user_id):
 def user_create(request):
     form = AdminUserCreateForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        new_user = form.save()
-        messages.success(request, f"Created {new_user.full_name} ({new_user.get_role_display()}).")
-        return redirect("admin_user_detail", user_id=new_user.pk)
+        new_user = save_unique_email(form, form.save)
+        if new_user:
+            messages.success(request, f"Created {new_user.full_name} ({new_user.get_role_display()}).")
+            return redirect("admin_user_detail", user_id=new_user.pk)
     return render(request, "manage/user_form.html", {"form": form, "mode": "create"})
 
 
@@ -121,6 +124,8 @@ def user_edit(request, user_id):
                                  phone_number=cd["phone_number"])
         except ValidationError as exc:
             form.add_error(None, exc)
+        except IntegrityError:
+            form.add_error("email", EMAIL_TAKEN)
         else:
             target.refresh_from_db()
             messages.success(request, f"Saved changes to {target.full_name}.")
@@ -153,7 +158,7 @@ def user_password(request, user_id):
 def toggle_user_active(request, user_id):
     target = get_object_or_404(User, pk=user_id)
     nxt = request.POST.get("next", "")
-    safe = bool(nxt) and url_has_allowed_host_and_scheme(
+    safe = nxt.startswith("/") and url_has_allowed_host_and_scheme(
         nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure())
     dest = nxt if safe else "admin_users"
     new_active = not target.is_active
@@ -176,7 +181,7 @@ def _users_redirect(role, q=""):
 @admin_required
 def student_list(request):
     """Legacy URL: the students masterlist is now the Users page filtered by role."""
-    return _users_redirect(Role.STUDENT, request.GET.get("q", "").strip())
+    return _users_redirect(Role.STUDENT, clean_query(request.GET.get("q")))
 
 
 @admin_required
@@ -188,7 +193,7 @@ def student_detail(request, user_id):
 @admin_required
 def operator_list(request):
     """Legacy URL: the operators list is now the Users page filtered by role."""
-    return _users_redirect(Role.OPERATOR, request.GET.get("q", "").strip())
+    return _users_redirect(Role.OPERATOR, clean_query(request.GET.get("q")))
 
 
 @admin_required
