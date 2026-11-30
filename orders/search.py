@@ -8,7 +8,7 @@ MAX_QUERY_LENGTH = 60
 
 def clean_query(raw) -> str:
     """Trim the search text and cap its length so a huge query string is never sent to the database."""
-    return (raw or "").strip()[:MAX_QUERY_LENGTH]
+    return (raw or "").replace("\x00", "").strip()[:MAX_QUERY_LENGTH]
 
 
 def clean_status(raw) -> str:

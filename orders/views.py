@@ -309,7 +309,7 @@ def shop_status(request):
 
 @login_required
 def track(request):
-    code = request.GET.get("code", "").strip().upper()
+    code = clean_query(request.GET.get("code")).upper()
     order = None
     if code:
         orders = Order.objects.filter(tracking_code=code)

@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from catalog.models import PrintRate, Shop
 from orders.models import Order, Status
+from orders.search import clean_query
 
 from .decorators import admin_required
 from .forms import AdminUserCreateForm, AdminUserForm, RateFormSet, ShopForm
@@ -49,7 +50,7 @@ def admin_dashboard(request):
 
 @admin_required
 def user_list(request):
-    q = request.GET.get("q", "").strip()
+    q = clean_query(request.GET.get("q"))
     r = request.GET.get("role", "")
     role = r if r in Role.values else ""
     s = request.GET.get("status", "")
@@ -176,7 +177,7 @@ def _users_redirect(role, q=""):
 @admin_required
 def student_list(request):
     """Legacy URL: the students masterlist is now the Users page filtered by role."""
-    return _users_redirect(Role.STUDENT, request.GET.get("q", "").strip())
+    return _users_redirect(Role.STUDENT, clean_query(request.GET.get("q")))
 
 
 @admin_required
@@ -188,7 +189,7 @@ def student_detail(request, user_id):
 @admin_required
 def operator_list(request):
     """Legacy URL: the operators list is now the Users page filtered by role."""
-    return _users_redirect(Role.OPERATOR, request.GET.get("q", "").strip())
+    return _users_redirect(Role.OPERATOR, clean_query(request.GET.get("q")))
 
 
 @admin_required

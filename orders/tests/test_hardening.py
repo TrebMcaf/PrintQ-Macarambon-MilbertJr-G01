@@ -145,3 +145,15 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         client = Client(enforce_csrf_checks=True)
         resp = client.post(reverse("accounts:login"), {"username": "x", "password": "y"})
         self.assertContains(resp, "This form expired", status_code=403)
+
+    def test_null_character_in_search_does_not_crash(self):
+        for user, url, key in [
+            (self.student, reverse("orders:track"), "code"),
+            (self.student, reverse("orders:my_orders"), "q"),
+            (self.operator, reverse("orders:queue"), "q"),
+            (self.operator, reverse("operator_dashboard"), "q"),
+            (self.admin, reverse("admin_users"), "q"),
+        ]:
+            with self.subTest(url=url):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(url, {key: "a\x00b"}).status_code, 200)
