@@ -198,3 +198,8 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
     def test_negative_price_shows_the_reason(self):
         resp = self.rate_post(**{"rates-0-price_per_page": "-5"})
         self.assertContains(resp, "greater than or equal to 0")
+
+    def test_tampered_rate_form_creates_nothing(self):
+        resp = self.rate_post(**{"rates-TOTAL_FORMS": "2", "rates-1-price_per_page": "1"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(PrintRate.objects.count(), 1)

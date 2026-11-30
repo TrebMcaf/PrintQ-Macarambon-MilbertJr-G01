@@ -134,4 +134,5 @@ class ShopForm(forms.ModelForm):
         labels = {"is_active": "Accepting online orders", "contact_phone": "Contact phone"}
 
 
-RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False)
+RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False,
+                                   edit_only=True)  # rates are edited here, never created
