@@ -9,6 +9,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.forms import SignupForm
 from accounts.models import Role, User
 from catalog.models import ColorMode, PaperSize, PrintRate, Shop
 from orders import services
@@ -165,3 +166,13 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
         self.client.force_login(self.admin)
         resp = self.client.post(reverse("admin_toggle_active", args=[self.other.pk]), {"next": "999"})
         self.assertRedirects(resp, reverse("admin_users"), fetch_redirect_response=False)
+
+    def test_duplicate_email_submitted_at_once_shows_form_error(self):
+        data = {"email": "h-new@x.test", "full_name": "New", "phone_number": "",
+                "password1": PASSWORD, "password2": PASSWORD}
+        User.objects.create_user("h-new@x.test", PASSWORD, full_name="First")
+        with patch.object(SignupForm, "clean_email", lambda self: self.cleaned_data["email"]), \
+                patch.object(User, "validate_unique", lambda *a, **k: None), \
+                patch.object(User, "validate_constraints", lambda *a, **k: None):
+            resp = self.client.post(reverse("accounts:signup"), data)
+        self.assertContains(resp, "already exists")
