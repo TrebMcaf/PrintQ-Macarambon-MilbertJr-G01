@@ -121,7 +121,7 @@ class ScanViewTests(TestCase):
     def test_track_page_offers_open_order_to_operators_only(self):
         params = {"code": self.order.tracking_code}
         track = reverse("orders:track")
-        self.assertNotContains(self.client.get(track, params), "Open order")
+        self.assertEqual(self.client.get(track, params).status_code, 302)  # log in first
         self.client.force_login(self.student)
         self.assertNotContains(self.client.get(track, params), "Open order")
         self.client.force_login(self.operator)

@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -11,7 +12,8 @@ from django.utils import timezone
 from accounts.models import Role, User
 from catalog.models import ColorMode, PaperSize, PrintRate, Shop
 from orders import services
-from orders.models import Order, PendingUpload
+from orders.models import Order, PendingUpload, Status
+from orders.services import ItemSpec
 from orders.tests.utils import LocalStorageTestMixin, make_pdf
 from orders.views import DRAFT_KEY
 
@@ -41,6 +43,11 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
 
     def files(self):
         return list(self.media_root.rglob("*.pdf"))
+
+    def make_order(self):
+        return services.place_order(self.student, [ItemSpec(
+            rate_id=self.rate.pk, file_name="a.pdf", file_url="p/a.pdf",
+            file_size_mb=Decimal("1.00"), page_count=3, copies=1)])
 
     def confirm(self):
         return self.client.post(reverse("orders:confirm_order"), {"action": "confirm"})
@@ -90,3 +97,26 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
 
     def test_pages_load_the_double_submit_guard(self):
         self.assertContains(self.client.get(reverse("accounts:login")), "js/forms.js")
+
+    def test_operator_cannot_cancel_via_advance(self):
+        order = self.make_order()
+        self.client.force_login(self.operator)
+        self.client.post(reverse("orders:advance", args=[order.pk]), {"status": "CANCELLED"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Status.PENDING)
+        with self.assertRaises(PermissionDenied):
+            services.cancel_order(order.pk, self.admin)
+
+    def test_track_requires_login(self):
+        resp = self.client.get(reverse("orders:track"))
+        self.assertRedirects(resp, f"{reverse('accounts:login')}?next={reverse('orders:track')}")
+
+    def test_student_cannot_track_another_students_order(self):
+        order = self.make_order()
+        url, params = reverse("orders:track"), {"code": order.tracking_code}
+        self.client.force_login(self.other)
+        self.assertContains(self.client.get(url, params), "Order not found")
+        self.client.force_login(self.student)
+        self.assertContains(self.client.get(url, params), "Pending")
+        self.client.force_login(self.operator)
+        self.assertContains(self.client.get(url, params), "Open order")
