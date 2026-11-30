@@ -117,6 +117,15 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
+The tests run on a throwaway SQLite database and local file storage, so they never touch your Supabase
+database or files. The tests for the core feature are in `orders/tests/`. The hardening tests (Project
+Development 3) are in `orders/tests/test_hardening.py`, which covers the fixes, and
+`orders/tests/test_access_matrix.py`, which checks pages against roles. To run one file:
+
+```
+python manage.py test orders.tests.test_hardening
+```
+
 With the server running, you can also run the smoke test, which logs in as the admin and operator
 from `.env` and checks that every role reaches its own pages:
 
@@ -126,12 +135,20 @@ python scripts/smoke_test.py
 
 ## Continuous integration
 
-Every push and pull request runs `.github/workflows/ci.yml` on GitHub Actions. It runs the full test
-suite twice, once on SQLite and once on PostgreSQL 16 (the same database engine as Supabase). It then
-creates the tables, seeds the data, starts the server and runs the smoke test against it, including
-signing up a student. The badge at the top of this file shows the latest result. If it is red, fix
-the problem before pushing anything else.
+Every push and pull request runs `.github/workflows/ci.yml` on GitHub Actions, once on SQLite and once
+on PostgreSQL 16 (the same database engine as Supabase). Each run executes the test suite with DEBUG on
+and again with DEBUG off, creates the tables, seeds the data, starts the server and runs the smoke test
+against it, including signing up a student. The PostgreSQL run also checks that, with DEBUG off, the app
+refuses to start without a database address or a secret key. The badge at the top of this file shows the
+latest result. If it is red, fix the problem before pushing anything else.
 Deployment to the server is separate and local, it does not use GitHub (see `deploy/DEPLOY.md`).
+
+## Error pages
+
+PrintQ has its own pages for 400, 403, 404 and 500 errors. While `DJANGO_DEBUG=1`, Django shows its
+technical pages for 404 and 500 errors instead. To see PrintQ's pages on your own computer, set
+`DJANGO_DEBUG=0`, a private `DJANGO_SECRET_KEY` and a `DATABASE_URL`, then run
+`python manage.py collectstatic` before `python manage.py runserver`. The deployed site runs with DEBUG off.
 
 ## Project structure
 
@@ -146,17 +163,23 @@ static/      CSS, JavaScript and vendored libraries (Bootstrap, jsQR)
 
 ## Branches
 
-`main` holds stable code only. Work is done on `feature/<name>` branches, merged into `develop` with a
-pull request, and `develop` is merged into `main` with a pull request when an increment is done.
+`main` holds stable code only; do not commit to it directly. `develop` is the integration branch. Work
+is done on branches created from `develop`: `feature/<name>` for features, `fix/<issue>` for bug fixes,
+`hardening/<area>` for hardening and `test/<area>` for tests. Each is merged into `develop` with a pull
+request, and `develop` is merged into `main` with a pull request when an increment is done. Merged
+branches are kept.
 
 ## Business rules
 
-The rules from the SDD are enforced in two places:
+The business rules are enforced here:
 
 - In the database, with CHECK, UNIQUE and foreign key constraints: unique emails and tracking codes,
   allowed roles and statuses, file size, copies, page count and prices.
-- In the code (`orders/services.py`): locking the price when an order is placed, allowing students to
-  cancel only pending orders, and saving a log entry for every status change.
+- In the forms and models: PDF files only, with size, page and copy limits, notes length, phone number
+  format and number ranges.
+- In the code (`orders/services.py`): locking the price when an order is placed, creating only one order
+  from a draft, allowing only the student who placed a pending order to cancel it, saving a log entry for
+  every status change, and deleting uploads that are not confirmed within 24 hours (at the next upload).
 
 ## Progress
 
@@ -168,5 +191,7 @@ The rules from the SDD are enforced in two places:
 - [x] Edit notes on a pending order
 - [x] Search and filters
 - [x] Optional QR code and operator QR scanner (live camera not yet checked on a real phone or webcam)
+- [x] Hardening: validation, access control, error pages, data integrity and automated tests
+- [x] Clean-up of uploads that never become orders
 - [ ] Daily sales report
-- [ ] Clean-up of old uploaded files
+- [ ] Clean-up of files from completed orders
