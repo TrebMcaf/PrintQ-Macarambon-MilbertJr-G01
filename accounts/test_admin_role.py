@@ -489,7 +489,7 @@ class ShopTests(AdminRoleBase):
     def test_shop_form(self):
         self.client.force_login(self.admin)
         resp = self.client.post(reverse("admin_shop"), {
-            "section": "shop", "name": "Renamed", "location": "Annex", "contact_phone": "123"})
+            "section": "shop", "name": "Renamed", "location": "Annex", "contact_phone": "0917 123 4567"})
         self.assertRedirects(resp, reverse("admin_shop"))
         self.shop.refresh_from_db()
         self.assertEqual(self.shop.name, "Renamed")

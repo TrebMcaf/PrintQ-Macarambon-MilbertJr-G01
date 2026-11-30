@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -38,7 +41,8 @@ class Order(models.Model):
                              related_name="orders")
     tracking_code = models.CharField(max_length=12, unique=True)  # BR-03
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.PENDING)
-    total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                       validators=[MinValueValidator(0)])
     notes = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -76,12 +80,14 @@ class OrderItem(models.Model):
                              related_name="order_items")  # BR-11
     file_name = models.CharField(max_length=255)
     file_url = models.CharField(max_length=500, help_text="Object path in the private storage bucket")
-    file_size_mb = models.DecimalField(max_digits=5, decimal_places=2)
-    page_count = models.IntegerField()
-    copies = models.IntegerField(default=1)
+    file_size_mb = models.DecimalField(max_digits=5, decimal_places=2,
+                                       validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(25)])
+    page_count = models.IntegerField(validators=[MinValueValidator(1)])
+    copies = models.IntegerField(default=1, validators=[MinValueValidator(1)])
     binding_type = models.CharField(max_length=20, choices=BindingType.choices, default=BindingType.NONE)
-    unit_price = models.DecimalField(max_digits=6, decimal_places=2)  # BR-09 snapshot
-    subtotal = models.DecimalField(max_digits=8, decimal_places=2)
+    unit_price = models.DecimalField(max_digits=6, decimal_places=2,  # BR-09 snapshot
+                                     validators=[MinValueValidator(0)])
+    subtotal = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(0)])
 
     class Meta:
         db_table = "order_items"

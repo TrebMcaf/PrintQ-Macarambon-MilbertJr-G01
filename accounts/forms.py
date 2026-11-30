@@ -1,5 +1,3 @@
-import re
-
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
@@ -85,10 +83,7 @@ class ProfileForm(forms.ModelForm):
         return email
 
     def clean_phone_number(self):
-        phone = (self.cleaned_data.get("phone_number") or "").strip()
-        if phone and not re.fullmatch(r"[0-9+\-() ]{7,20}", phone):
-            raise forms.ValidationError("Enter a valid contact number.")
-        return phone or None
+        return (self.cleaned_data.get("phone_number") or "").strip() or None  # format: see the model
 
 
 class AdminUserForm(ProfileForm):

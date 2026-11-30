@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.db import models
 from django.db.models import Q
 
+from .validators import phone_validator
+
 
 class Role(models.TextChoices):
     STUDENT = "STUDENT", "Student"
@@ -35,7 +37,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     password = models.CharField(max_length=255, db_column="password_hash")
     full_name = models.CharField(max_length=100)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT)
-    phone_number = models.CharField(max_length=20, null=True, blank=True)
+    phone_number = models.CharField(max_length=20, null=True, blank=True, validators=[phone_validator])
     created_at = models.DateTimeField(auto_now_add=True)
 
     # Required by Django admin/auth; not in the SDD data dictionary.
