@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}All orders{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>All orders</h1>
+  <p class="lead-sm">Every order, newest first, including completed and cancelled ones.</p>
+</div>
+
+<form method="get" class="row g-2 align-items-end mb-3" role="search">
+  <div class="col-12 col-lg-4">
+    <label class="form-label" for="all-q">Search</label>
+    <input id="all-q" class="form-control" type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Code, student or file">
+  </div>
+  <div class="col-6 col-lg-2">
+    <label class="form-label" for="all-status">Status</label>
+    <select id="all-status" name="status" class="form-select">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-lg-2">
+    <label class="form-label" for="all-from">From</label>
+    <input id="all-from" class="form-control" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}">
+  </div>
+  <div class="col-6 col-lg-2">
+    <label class="form-label" for="all-to">To</label>
+    <input id="all-to" class="form-control" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}">
+  </div>
+  <div class="col-6 col-lg-2 d-flex gap-2 align-items-center">
+    <button type="submit" class="btn btn-primary">Search</button>
+    {% if filtered %}<a class="btn btn-link" href="{% url 'orders:all_orders' %}">Clear</a>{% endif %}
+  </div>
+</form>
+
+{% if page.object_list %}
+<p class="text-muted" role="status">{{ page.paginator.count }} order{{ page.paginator.count|pluralize }}{% if filtered %} match{{ page.paginator.count|pluralize:"es," }}{% else %} in total{% endif %}</p>
+<div class="table-card">
+  <table class="table table-hover align-middle stack">
+    <thead><tr><th>Tracking code</th><th>Student</th><th>Status</th><th class="num">Files</th><th class="num">Total</th><th>Placed</th></tr></thead>
+    <tbody>
+    {% for o in page %}
+      <tr>
+        <td class="lead" data-label="Tracking code"><a class="fw-semibold" href="{% url 'orders:order_detail' o.pk %}">{{ o.tracking_code }}</a></td>
+        <td data-label="Student">{{ o.user.full_name }}</td>
+        <td data-label="Status"><span class="badge status {{ o.status }}">{{ o.get_status_display }}</span></td>
+        <td class="num" data-label="Files">{{ o.items.all|length }}</td>
+        <td class="num" data-label="Total">₱{{ o.total_amount }}</td>
+        <td data-label="Placed">{{ o.created_at|date:"M j, Y · g:i A" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif filtered %}
+  {% include "partials/empty.html" with title="No orders match" text="Try a different code, student, status or date range." cta_url=request.path cta_label="Clear filters" %}
+{% else %}
+  {% include "partials/empty.html" with title="No orders yet" text="Orders appear here as soon as students place them." %}
+{% endif %}
+
+{% if page.paginator.num_pages > 1 %}
+<nav aria-label="Pages" class="mt-4">
+  <ul class="pagination">
+    <li class="page-item{% if not page.has_previous %} disabled{% endif %}">
+      {% if page.has_previous %}<a class="page-link" href="?page={{ page.previous_page_number }}{% if query %}&amp;{{ query }}{% endif %}">Previous</a>{% else %}<span class="page-link">Previous</span>{% endif %}
+    </li>
+    <li class="page-item disabled"><span class="page-link">Page {{ page.number }} of {{ page.paginator.num_pages }}</span></li>
+    <li class="page-item{% if not page.has_next %} disabled{% endif %}">
+      {% if page.has_next %}<a class="page-link" href="?page={{ page.next_page_number }}{% if query %}&amp;{{ query }}{% endif %}">Next</a>{% else %}<span class="page-link">Next</span>{% endif %}
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

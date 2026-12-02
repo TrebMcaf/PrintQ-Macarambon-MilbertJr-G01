@@ -5,9 +5,10 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, SuspiciousFileOperation, ValidationError
+from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET, require_POST
 
@@ -21,10 +22,11 @@ from .live import change_message, live_context, parse_since, scope_for, version_
 from .models import BindingType, Order, OrderItem, Status
 from .qr import QR_STATUSES, qr_svg, track_url
 from .scan import parse_code
-from .search import clean_query, clean_status, search_orders
+from .search import clean_date, clean_query, clean_status, search_orders
 from .services import ItemSpec
 
 DRAFT_KEY = "printq_draft"
+ORDERS_PER_PAGE = 25
 logger = logging.getLogger(__name__)
 
 
@@ -252,6 +254,28 @@ def queue(request):
     q = clean_query(request.GET.get("q"))
     return render(request, "orders/queue.html", {
         "groups": queue_groups(q), "q": q, "live": live_context(request, "notify"),
+    })
+
+
+@operator_required
+def all_orders(request):
+    """Every order, newest first, including completed and cancelled ones, with search, status and date filters."""
+    q = clean_query(request.GET.get("q"))
+    status = clean_status(request.GET.get("status"))
+    date_from, date_to = clean_date(request.GET.get("from")), clean_date(request.GET.get("to"))
+    if date_from and date_to and date_from > date_to:
+        messages.warning(request, "The start date is after the end date, so the dates were not used.")
+        date_from = date_to = None
+    orders = search_orders(Order.objects.select_related("user").prefetch_related("items"), q, status,
+                           by_student=True, date_from=date_from, date_to=date_to).order_by("-created_at", "-pk")
+    page = Paginator(orders, ORDERS_PER_PAGE).get_page(request.GET.get("page"))
+    filters = {"q": q, "status": status, "from": date_from and date_from.isoformat(),
+               "to": date_to and date_to.isoformat()}
+    return render(request, "orders/all_orders.html", {
+        "page": page, "q": q, "status": status, "statuses": Status.choices,
+        "date_from": date_from, "date_to": date_to,
+        "filtered": any(filters.values()),
+        "query": urlencode({k: v for k, v in filters.items() if v}),  # the filters, kept in the page links
     })
 
 
