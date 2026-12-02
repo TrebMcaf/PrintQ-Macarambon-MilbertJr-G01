@@ -22,6 +22,7 @@
   <form method="post" action="{% url 'orders:advance' order.pk %}">
     {% csrf_token %}
     <input type="hidden" name="status" value="{{ s }}">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button type="submit" class="btn btn-primary">Mark {{ s|lower }}</button>
   </form>
   {% endfor %}

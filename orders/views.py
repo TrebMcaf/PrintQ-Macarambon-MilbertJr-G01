@@ -54,6 +54,14 @@ def _draft_paths(draft) -> list[str]:
     return [i["file_url"] for i in draft["items"]]
 
 
+def _next_url(request):
+    """The page a form was sent from (its `next` value), if it is a path on this site; otherwise None."""
+    nxt = request.POST.get("next", "")
+    safe = nxt.startswith("/") and url_has_allowed_host_and_scheme(
+        nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure())
+    return nxt if safe else None
+
+
 @student_required
 def my_orders(request):
     q = clean_query(request.GET.get("q"))
@@ -281,7 +289,7 @@ def advance(request, order_id):
         raise Http404
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_text(exc))
-    return redirect("home")
+    return redirect(_next_url(request) or "home")  # back to the order or queue the button was on
 
 
 @require_POST
@@ -301,10 +309,7 @@ def shop_status(request):
     else:
         return HttpResponseBadRequest("Unknown action.")
     shop.save(update_fields=["is_active"])
-    nxt = request.POST.get("next", "")
-    safe = nxt.startswith("/") and url_has_allowed_host_and_scheme(
-        nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure())
-    return redirect(nxt if safe else "home")
+    return redirect(_next_url(request) or "home")
 
 
 @login_required
