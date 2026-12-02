@@ -24,6 +24,18 @@
   var torchOn = false;
   var found = false;
   var detector = null;
+  var lastBad = null;   // the last wrong QR text on screen, so its warning is not repeated every frame
+  var badAt = 0;
+
+  // The same rule as the server (orders/scan.py): PQ-YYYY-NNNN, not glued to other letters or digits,
+  // also found inside a tracking link. It is checked here, as the QR code is read, so a wrong QR code
+  // never stops the camera or reloads the page.
+  var CODE_RE = /(^|[^A-Z0-9])(PQ-\d{4}-\d{4})(?!\d)/i;
+
+  function trackingCode(text) {
+    var match = CODE_RE.exec(String(text).slice(0, 500));
+    return match ? match[2].toUpperCase() : null;
+  }
 
   if ('BarcodeDetector' in window) {
     try { detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
@@ -32,6 +44,29 @@
   function say(text, isError) {
     statusEl.textContent = text;
     statusEl.classList.toggle('text-danger', !!isError);
+  }
+
+  function warn(text) {
+    badAt = Date.now();
+    if (text === lastBad) return;
+    lastBad = text;
+    stage.classList.add('is-invalid');
+    say('This QR code is not a PrintQ order. Keep scanning, or type the code below.', true);
+  }
+
+  function clearWarning() {
+    if (lastBad === null) return;
+    lastBad = null;
+    stage.classList.remove('is-invalid');
+    say('Point the camera at the QR code.');
+  }
+
+  // A QR code was read from the camera: open the order if it holds a tracking code, otherwise warn and carry on.
+  function handle(text) {
+    var code = trackingCode(text);
+    if (code) { goTo(code); return true; }
+    warn(text);
+    return false;
   }
 
   function goTo(text) {
@@ -68,7 +103,9 @@
     if (!stream || found) return;
     if (video.readyState >= 2 && video.videoWidth) {
       decode(video, video.videoWidth, video.videoHeight, 720).then(function (text) {
-        if (text) { goTo(text); } else { timer = setTimeout(loop, 120); }
+        if (text && handle(text)) return;  // found: the camera is stopped and the order opens
+        if (!text && lastBad !== null && Date.now() - badAt > 1500) clearWarning();
+        timer = setTimeout(loop, 120);
       }, function () { timer = setTimeout(loop, 250); });
     } else {
       timer = setTimeout(loop, 120);
@@ -124,6 +161,7 @@
     startBtn.hidden = false;
     torchOn = false;
     torchBtn.setAttribute('aria-pressed', 'false');
+    clearWarning();
     if (!found) say('Camera is off.');
   }
 
@@ -153,7 +191,12 @@
       var text = await decode(bitmap, bitmap.width, bitmap.height, 1280);
       if (bitmap.close) bitmap.close();
       if (text) {
-        goTo(text);
+        var code = trackingCode(text);
+        if (code) {
+          goTo(code);
+        } else {
+          say('That QR code is not a PrintQ order. Try another photo, or type the code below.', true);
+        }
       } else {
         say('No QR code was found in that photo. Move closer, hold steady and try again, or type the code below.', true);
       }

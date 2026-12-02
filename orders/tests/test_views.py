@@ -76,3 +76,24 @@ class ViewTests(TestCase):
         user = User.objects.get(email="new@x.test")
         self.assertEqual(user.role, Role.STUDENT)
         self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+    def test_advance_returns_to_the_page_it_came_from(self):
+        self.client.force_login(self.operator)
+        detail = reverse("orders:order_detail", args=[self.order.pk])
+        resp = self.client.post(reverse("orders:advance", args=[self.order.pk]), {"status": "PRINTING", "next": detail})
+        self.assertRedirects(resp, detail)
+
+    def test_advance_ignores_a_next_address_outside_the_site(self):
+        self.client.force_login(self.operator)
+        for nxt in ("https://evil.example/", "//evil.example/", "999"):
+            with self.subTest(next=nxt):
+                resp = self.client.post(reverse("orders:advance", args=[self.order.pk]),
+                                        {"status": "PRINTING", "next": nxt})
+                self.assertRedirects(resp, reverse("home"), fetch_redirect_response=False)
+
+    def test_status_buttons_carry_the_current_page(self):
+        self.client.force_login(self.operator)
+        detail = reverse("orders:order_detail", args=[self.order.pk])
+        self.assertContains(self.client.get(detail), f'name="next" value="{detail}"', count=1)
+        queue = reverse("orders:queue")  # the pause button also carries it, so two forms here
+        self.assertContains(self.client.get(queue), f'name="next" value="{queue}"', count=2)

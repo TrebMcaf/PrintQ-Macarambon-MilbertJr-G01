@@ -24,6 +24,7 @@
             {% if s == "PRINTING" or s == "READY" or s == "COMPLETED" %}
             <form method="post" action="{% url 'orders:advance' o.pk %}" class="mt-2">
               {% csrf_token %}<input type="hidden" name="status" value="{{ s }}">
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
               <button type="submit" class="btn btn-primary btn-sm w-100">{% if s == "PRINTING" %}Start printing{% elif s == "READY" %}Mark ready{% elif s == "COMPLETED" %}Mark completed{% endif %}</button>
             </form>
             {% endif %}
