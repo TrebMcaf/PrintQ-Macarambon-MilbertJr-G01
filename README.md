@@ -18,6 +18,7 @@ Built with Django 5.2 and PostgreSQL (Supabase) for CSIT327 Information Manageme
 - Students can edit the notes on a pending order, and search and filter their orders
 - Operator queue: Pending, Printing, Ready, Completed, with every status change logged
 - Operators can search the queue, pause and resume online orders, and scan a customer's QR code to open an order
+- Operators can browse every order, including completed and cancelled ones, and filter by status, date and search text
 - Admin pages for managing students, operators, shop details and print rates
 
 ## Roles
@@ -25,7 +26,7 @@ Built with Django 5.2 and PostgreSQL (Supabase) for CSIT327 Information Manageme
 | Role | What they can do |
 |---|---|
 | Student | Place orders, track, search, cancel and edit the notes of their own orders, show an optional QR code, edit their profile |
-| Operator | Work through the queue, search it, scan QR codes, download files, update order status, pause and resume online orders |
+| Operator | Work through the queue, search it, browse all orders with filters, scan QR codes, download files, update order status, pause and resume online orders |
 | Admin | Oversee students and operators, add operator accounts, edit shop details and print rates |
 
 Students register through the sign up page. Operator accounts are created by an admin. The first
@@ -51,7 +52,7 @@ and the templates in `templates/orders/`. Every order belongs to the student who
 | Operation | In the app | Who |
 |---|---|---|
 | Create | New order, then the confirmation page | Student |
-| Read | My orders (with search and status filter), order details, operator queue (with search), Track page | Student (own orders), operator and admin (all) |
+| Read | My orders (with search and status filter), order details, operator queue (with search), the operator's All orders page (status, date and search filters), Track page | Student (own orders), operator and admin (all) |
 | Update | Advance the status; edit the notes of a pending order | Operator; student (own pending orders) |
 | Delete | Cancel a pending order. Orders are never removed, so the audit log stays complete | Student (own pending orders) |
 
