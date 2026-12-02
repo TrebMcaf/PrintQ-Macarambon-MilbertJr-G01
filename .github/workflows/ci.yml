@@ -92,13 +92,11 @@ jobs:
       - name: Smoke test the running app
         run: python scripts/smoke_test.py --base-url http://127.0.0.1:8000 --signup
 
-      - name: Refuses to run on SQLite when DEBUG is off
+      - name: Falls back to SQLite when there is no database address, even with DEBUG off
         if: matrix.database == 'postgres'
         run: |
-          if DJANGO_DEBUG=0 DATABASE_URL= python manage.py check > guard.log 2>&1; then
-            echo "Expected the app to refuse starting without DATABASE_URL when DEBUG is off"; exit 1
-          fi
-          grep -q "DATABASE_URL must point to PostgreSQL" guard.log
+          DJANGO_DEBUG=0 DATABASE_URL= python manage.py db_status > fallback.log 2>&1
+          grep -q "sqlite3" fallback.log
 
       - name: Refuses to run without its own secret key when DEBUG is off
         if: matrix.database == 'postgres'

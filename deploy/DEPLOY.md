@@ -44,7 +44,7 @@ To inspect it:
 
 ## One-time setup
 
-1. Make sure your local `.env` (repo root, never committed) has a `DATABASE_URL` pointing at your Supabase session pooler. Production refuses SQLite, and the script stops before connecting if the URL is missing.
+1. Make sure your local `.env` (repo root, never committed) has a `DATABASE_URL` pointing at your Supabase session pooler. The script stops before connecting if the URL is missing, so the live site never falls back to SQLite.
 2. Put the other settings you want live in the same `.env`: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET`, and the `SEED_*` accounts. Your local `DJANGO_SECRET_KEY` is not sent. The server generates its own key the first time and keeps it on later deploys.
 3. Make sure `%USERPROFILE%\SSH Remote\FreeRemote.cmd` exists with your ssh line and the key file next to it.
 4. The app listens on port 8010 on the server. If the server is behind NAT, forward a public port on the provider side to 8010, then pass that public port as `-PublicPort` when you deploy.
