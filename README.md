@@ -72,12 +72,16 @@ Printing never depends on the QR code.
    ```
    pip install -r requirements.txt
    ```
-3. Copy `.env.example` to `.env` and fill in the values (see the Supabase section below).
+3. Optional: copy `.env.example` to `.env` (every setting is explained inside it). Without a `.env`, or with
+   `DATABASE_URL` empty, PrintQ uses a local SQLite file and keeps uploads in `private_uploads/`, so you can
+   run it without any database server.
 4. Create the tables and the starting data:
    ```
    python manage.py migrate
    python manage.py seed
    ```
+   `seed` prints the operator and admin passwords once, unless you set `SEED_OPERATOR_PASSWORD` and
+   `SEED_ADMIN_PASSWORD` in `.env`.
 5. Run the server and open http://localhost:8000:
    ```
    python manage.py runserver
@@ -97,7 +101,8 @@ Printing never depends on the QR code.
    ```
 
 `db_status` shows which database the app is connected to and whether all seven PrintQ tables exist.
-If `DATABASE_URL` is empty, the app uses a local SQLite file, but only while `DJANGO_DEBUG=1`.
+Any other PostgreSQL server works the same way: put its address in `DATABASE_URL`.
+If `DATABASE_URL` is empty, the app uses a local SQLite file (`db.sqlite3`), whether `DJANGO_DEBUG` is 1 or 0.
 
 Never commit `.env`. It is already listed in `.gitignore`.
 
@@ -139,16 +144,17 @@ Every push and pull request runs `.github/workflows/ci.yml` on GitHub Actions, o
 on PostgreSQL 16 (the same database engine as Supabase). Each run executes the test suite with DEBUG on
 and again with DEBUG off, creates the tables, seeds the data, starts the server and runs the smoke test
 against it, including signing up a student. The PostgreSQL run also checks that, with DEBUG off, the app
-refuses to start without a database address or a secret key. The badge at the top of this file shows the
-latest result. If it is red, fix the problem before pushing anything else.
+refuses to start without a secret key, and falls back to SQLite when there is no database address. The badge
+at the top of this file shows the latest result. If it is red, fix the problem before pushing anything else.
 Deployment to the server is separate and local, it does not use GitHub (see `deploy/DEPLOY.md`).
 
 ## Error pages
 
 PrintQ has its own pages for 400, 403, 404 and 500 errors. While `DJANGO_DEBUG=1`, Django shows its
 technical pages for 404 and 500 errors instead. To see PrintQ's pages on your own computer, set
-`DJANGO_DEBUG=0`, a private `DJANGO_SECRET_KEY` and a `DATABASE_URL`, then run
-`python manage.py collectstatic` before `python manage.py runserver`. The deployed site runs with DEBUG off.
+`DJANGO_DEBUG=0` and a private `DJANGO_SECRET_KEY` (with no `DATABASE_URL`, the local SQLite file is used),
+then run `python manage.py collectstatic` before `python manage.py runserver`. The deployed site runs with
+DEBUG off.
 
 ## Project structure
 

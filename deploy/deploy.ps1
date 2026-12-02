@@ -122,7 +122,7 @@ if ($deployDomain -ne "") {
 $dbUrl = ""
 if ($envMap.Contains("DATABASE_URL")) { $dbUrl = $envMap["DATABASE_URL"].Trim() }
 if ($dbUrl -eq "") {
-    Fail "Set DATABASE_URL (Supabase session pooler URL) in your local .env first. Production refuses SQLite."
+    Fail "Set DATABASE_URL (Supabase session pooler URL) in your local .env first. The live site must not fall back to SQLite."
 }
 Write-Host ("Settings to send (values hidden): " + (($envMap.Keys | ForEach-Object { "$_=***" }) -join ", "))
 
