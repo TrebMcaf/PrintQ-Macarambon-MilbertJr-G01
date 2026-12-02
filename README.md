@@ -72,12 +72,16 @@ Printing never depends on the QR code.
    ```
    pip install -r requirements.txt
    ```
-3. Copy `.env.example` to `.env` and fill in the values (see the Supabase section below).
+3. Optional: copy `.env.example` to `.env` (every setting is explained inside it). Without a `.env`, or with
+   `DATABASE_URL` empty, PrintQ uses a local SQLite file and keeps uploads in `private_uploads/`, so you can
+   run it without any database server.
 4. Create the tables and the starting data:
    ```
    python manage.py migrate
    python manage.py seed
    ```
+   `seed` prints the operator and admin passwords once, unless you set `SEED_OPERATOR_PASSWORD` and
+   `SEED_ADMIN_PASSWORD` in `.env`.
 5. Run the server and open http://localhost:8000:
    ```
    python manage.py runserver
@@ -97,6 +101,7 @@ Printing never depends on the QR code.
    ```
 
 `db_status` shows which database the app is connected to and whether all seven PrintQ tables exist.
+Any other PostgreSQL server works the same way: put its address in `DATABASE_URL`.
 If `DATABASE_URL` is empty, the app uses a local SQLite file (`db.sqlite3`), whether `DJANGO_DEBUG` is 1 or 0.
 
 Never commit `.env`. It is already listed in `.gitignore`.
