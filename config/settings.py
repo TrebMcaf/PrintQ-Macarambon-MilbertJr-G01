@@ -11,7 +11,7 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or "dev-insecure-change-me"
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
-if not DEBUG and not TESTING and SECRET_KEY in ("dev-insecure-change-me", "change-me"):
+if not DEBUG and not TESTING and SECRET_KEY in ("dev-insecure-change-me", "change-me", "<change-me>"):
     from django.core.exceptions import ImproperlyConfigured
 
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a private value when DEBUG is off.")
@@ -68,8 +68,9 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Database: Supabase PostgreSQL via DATABASE_URL (see README "Connecting to Supabase").
-# SQLite is only a fallback for quick local work while DEBUG is on; it is refused otherwise.
+# Database: PostgreSQL (Supabase or any other PostgreSQL server) when DATABASE_URL is set. When it is
+# empty, PrintQ falls back to a local SQLite file, with DEBUG on or off. The deploy scripts refuse to run
+# without DATABASE_URL, so the live site never starts on SQLite by accident.
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 if DATABASE_URL:
     import dj_database_url
@@ -84,12 +85,8 @@ if DATABASE_URL:
         _db["DISABLE_SERVER_SIDE_CURSORS"] = True
         _db.setdefault("OPTIONS", {})["prepare_threshold"] = None
     DATABASES = {"default": _db}
-elif DEBUG or TESTING:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 else:
-    from django.core.exceptions import ImproperlyConfigured
-
-    raise ImproperlyConfigured("DATABASE_URL must point to PostgreSQL/Supabase when DEBUG is off.")
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 
 # The test suite never touches the real (Supabase) database: it runs on a throwaway SQLite file
 # unless DJANGO_TEST_DATABASE=postgres, which CI sets to also test against a PostgreSQL container.
