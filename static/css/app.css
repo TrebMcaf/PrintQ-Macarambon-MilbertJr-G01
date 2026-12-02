@@ -93,6 +93,20 @@ input[type=file].form-control::file-selector-button { font-weight: 600; color: v
 .app-nav .nav-link.active, .app-nav .nav-link[aria-current="page"] { color: var(--pq-accent); background: var(--pq-accent-tint); }
 .app-nav .navbar-toggler { border-color: var(--pq-line-strong); padding: .45rem .6rem; }
 .app-nav .user-chip { font-size: .9rem; }
+/* Logged-out header: Log in (outline) and Sign up (filled), same size, clear gap. The current page is
+   shown with a heavier outline or a darker fill, never a tint that looks like a third button. */
+.btn-outline-primary { --bs-btn-color: #1f4f99; --bs-btn-border-color: #1f4f99; --bs-btn-hover-bg: #1f4f99;
+  --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: #1f4f99; --bs-btn-active-bg: #173d77;
+  --bs-btn-active-color: #fff; --bs-btn-active-border-color: #173d77; --bs-btn-font-weight: 600; }
+.app-nav .auth-nav { gap: .5rem; flex-direction: row; }
+.app-nav .auth-btn { min-width: 6.5rem; }
+.app-nav .btn-outline-primary[aria-current="page"] { box-shadow: inset 0 0 0 1px #1f4f99; background: #fff; }
+.app-nav .btn-primary[aria-current="page"] { --bs-btn-bg: #12305f; --bs-btn-border-color: #12305f; }
+@media (max-width: 767.98px) {
+  .app-nav .auth-nav { padding-top: .25rem; }
+  .app-nav .auth-nav .nav-item { flex: 1 1 0; }
+  .app-nav .auth-btn { width: 100%; }
+}
 @media (max-width: 767.98px) {
   .app-nav .navbar-collapse { padding: .5rem 0 .25rem; }
   .app-nav .nav-link { padding: .75rem .5rem; }
