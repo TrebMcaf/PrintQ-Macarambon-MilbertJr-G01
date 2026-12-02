@@ -42,6 +42,7 @@ class AccessMatrixTests(LocalStorageTestMixin, TestCase):
             (reverse("orders:edit_notes", args=order), student),
             (reverse("operator_dashboard"), operator),
             (reverse("orders:queue"), operator),
+            (reverse("orders:all_orders"), operator),
             (reverse("orders:scan"), operator),
             (reverse("orders:scan_lookup"), operator),
             (reverse("orders:download_item", args=[self.order.items.get().pk]), operator),

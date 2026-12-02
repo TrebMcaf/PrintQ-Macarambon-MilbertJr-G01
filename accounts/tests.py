@@ -107,3 +107,23 @@ class ProfileTests(TestCase):
         self.client.force_login(self.student)
         resp = self.client.get(reverse("accounts:profile"))
         self.assertContains(resp, 'href="%s"' % reverse("accounts:profile"))
+
+
+class LoggedOutNavTests(TestCase):
+    def test_header_shows_matching_login_and_signup_buttons(self):
+        resp = self.client.get(reverse("accounts:login"))
+        html = resp.content.decode()
+        self.assertIn('class="btn btn-outline-primary auth-btn" href="%s" aria-current="page"'
+                      % reverse("accounts:login"), html)
+        self.assertIn('class="btn btn-primary auth-btn" href="%s"' % reverse("accounts:signup"), html)
+
+    def test_signup_page_marks_signup_as_current(self):
+        html = self.client.get(reverse("accounts:signup")).content.decode()
+        self.assertIn('class="btn btn-primary auth-btn" href="%s" aria-current="page"'
+                      % reverse("accounts:signup"), html)
+        self.assertNotIn('auth-btn" href="%s" aria-current' % reverse("accounts:login"), html)
+
+    def test_logged_in_header_has_no_auth_buttons(self):
+        user = User.objects.create_user("n@x.test", "Pw-123456!", full_name="N")
+        self.client.force_login(user)
+        self.assertNotContains(self.client.get(reverse("accounts:profile")), "auth-btn")
