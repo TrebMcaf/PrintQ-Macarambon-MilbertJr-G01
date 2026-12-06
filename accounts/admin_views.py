@@ -155,6 +155,20 @@ def user_password(request, user_id):
 
 @require_POST
 @admin_required
+def confirm_user_email(request, user_id):
+    """Let an admin confirm a student's email by hand, for example when the confirmation mail never arrived."""
+    target = get_object_or_404(User, pk=user_id)
+    if target.email_confirmed:
+        messages.info(request, f"{target.full_name}'s email was already confirmed.")
+    else:
+        target.email_confirmed = True
+        target.save(update_fields=["email_confirmed"])
+        messages.success(request, f"Confirmed the email of {target.full_name}. They can log in now.")
+    return redirect("admin_user_detail", user_id=target.pk)
+
+
+@require_POST
+@admin_required
 def toggle_user_active(request, user_id):
     target = get_object_or_404(User, pk=user_id)
     nxt = request.POST.get("next", "")

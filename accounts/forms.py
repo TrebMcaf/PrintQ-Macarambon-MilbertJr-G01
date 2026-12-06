@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
@@ -65,6 +66,7 @@ class SignupForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.role = Role.STUDENT
+        user.email_confirmed = not settings.EMAIL_CONFIRMATION_REQUIRED  # BR-28
         user.phone_number = self.cleaned_data.get("phone_number") or None
         user.set_password(self.cleaned_data["password1"])
         if commit:
@@ -79,6 +81,15 @@ class EmailLoginForm(AuthenticationForm):
         super().__init__(*args, **kwargs)
         self.fields["username"].widget = forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True})
         self.fields["username"].label = "Email"
+        self.unconfirmed = False
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.email_confirmed:  # BR-28
+            self.unconfirmed = True
+            raise forms.ValidationError(
+                "Please confirm your email address first. Open the link we emailed you, or ask for a new one.",
+                code="unconfirmed")
 
 
 class ProfileForm(forms.ModelForm):
@@ -137,6 +148,7 @@ class AdminUserCreateForm(SignupForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.role = self.cleaned_data["role"]
+        user.email_confirmed = True  # the admin vouches for accounts they create
         if commit:
             user.save()
         return user

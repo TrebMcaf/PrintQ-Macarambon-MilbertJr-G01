@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Link not valid{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-intro">
+    <h1>This link is not valid</h1>
+    <p class="lead-sm">The confirmation link is wrong, has expired, or does not match your account any more.</p>
+  </div>
+  <div class="card auth-card">
+    <div class="card-body">
+      <p>Ask for a new email and try the new link.</p>
+      <a class="btn btn-primary w-100" href="{% url 'accounts:confirm_sent' %}">Send a new confirmation email</a>
+      <p class="text-muted mt-3 mb-0">Already confirmed? <a href="{% url 'accounts:login' %}">Log in</a>.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
