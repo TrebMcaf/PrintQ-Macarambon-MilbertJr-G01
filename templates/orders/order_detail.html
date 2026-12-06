@@ -60,9 +60,20 @@
     </tfoot>
   </table>
 </div>
+{% if files_deleted %}<p class="text-muted small mt-3 mb-0">The uploaded files of this order were deleted on request. The order record and its history are kept.</p>{% endif %}
 {% if order.notes %}<p class="mt-3">Notes: {{ order.notes }}</p>{% endif %}
 {% if can_edit %}
 <p class="mt-2"><a class="btn btn-outline-secondary btn-sm" href="{% url 'orders:edit_notes' order.pk %}">{% if order.notes %}Edit notes{% else %}Add notes{% endif %}</a></p>
+{% endif %}
+
+{% if can_delete_files %}
+<div class="mt-4">
+  <form method="post" action="{% url 'orders:delete_files' order.pk %}" onsubmit="return confirm('Delete the uploaded files of this order? This cannot be undone. The order record and its history are kept.');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger">Delete uploaded files</button>
+  </form>
+  <p class="text-muted small mt-2 mb-0">Removes the stored PDFs and their file names. The order, prices and history stay.</p>
+</div>
 {% endif %}
 
 {% if can_cancel %}
@@ -78,7 +89,7 @@
 <h2 class="section-title mt-4">History</h2>
 <ul class="list-unstyled mb-0">
   {% for l in logs %}
-  <li class="mb-2">{{ l.changed_at|date:"M j, g:i A" }} — {% if l.previous_status %}{{ l.get_previous_status_display }} → {% endif %}{{ l.get_new_status_display }} by {{ l.changed_by.full_name|default:"System" }}</li>
+  <li class="mb-2">{{ l.changed_at|date:"M j, g:i A" }} — {% if l.previous_status == l.new_status %}Files deleted ({{ l.get_new_status_display }} order){% else %}{% if l.previous_status %}{{ l.get_previous_status_display }} → {% endif %}{{ l.get_new_status_display }}{% endif %} by {{ l.changed_by.full_name|default:"System" }}</li>
   {% empty %}
   <li class="text-muted">No changes yet.</li>
   {% endfor %}
