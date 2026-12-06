@@ -4,6 +4,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.forms import modelformset_factory
+from django.urls import reverse
+from django.utils.html import format_html
 
 from catalog.models import PrintRate, Shop
 
@@ -27,10 +29,19 @@ def save_unique_email(form, save):
 class SignupForm(forms.ModelForm):
     password1 = forms.CharField(label="Password", widget=forms.PasswordInput)
     password2 = forms.CharField(label="Confirm password", widget=forms.PasswordInput)
+    accept_privacy = forms.BooleanField(
+        label="I have read and agree to the Privacy Notice",
+        error_messages={"required": "You need to agree to the Privacy Notice to create an account."},
+    )
 
     class Meta:
         model = User
         fields = ["email", "full_name", "phone_number"]  # role is never user-settable
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["accept_privacy"].help_text = format_html(
+            '<a href="{}" target="_blank" rel="noopener">Read the Privacy Notice</a>', reverse("accounts:privacy"))
 
     def clean_email(self):
         email = User.objects.normalize_email(self.cleaned_data["email"])
@@ -118,6 +129,10 @@ class AdminUserCreateForm(SignupForm):
 
     role = forms.ChoiceField(choices=Role.choices, initial=Role.STUDENT)
     field_order = ["full_name", "email", "phone_number", "role", "password1", "password2"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.fields["accept_privacy"]  # the person agrees themselves when they first use the account
 
     def save(self, commit=True):
         user = super().save(commit=False)

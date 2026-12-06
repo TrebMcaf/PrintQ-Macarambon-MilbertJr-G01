@@ -71,7 +71,7 @@ class ViewTests(TestCase):
     def test_signup_creates_student_and_logs_in(self):
         resp = self.client.post(reverse("accounts:signup"), {
             "email": "new@x.test", "full_name": "New", "password1": "Str0ng-pass-99",
-            "password2": "Str0ng-pass-99", "role": "OPERATOR"})
+            "password2": "Str0ng-pass-99", "role": "OPERATOR", "accept_privacy": "on"})
         self.assertEqual(resp.status_code, 302)
         user = User.objects.get(email="new@x.test")
         self.assertEqual(user.role, Role.STUDENT)
