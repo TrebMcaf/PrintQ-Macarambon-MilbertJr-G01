@@ -22,6 +22,11 @@ def signup(request):
     return render(request, "accounts/signup.html", {"form": form})
 
 
+def privacy(request):
+    """The Privacy Notice. Public, so it can be read before signing up."""
+    return render(request, "accounts/privacy.html")
+
+
 @login_required
 def profile(request):
     return render(request, "accounts/profile.html", {"profile_user": request.user})

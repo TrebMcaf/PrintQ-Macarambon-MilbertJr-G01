@@ -86,7 +86,7 @@ class DashboardTests(TestCase):
     def test_signup_shows_message(self):
         resp = self.client.post(reverse("accounts:signup"), {
             "email": "new@x.test", "full_name": "New", "password1": "Str0ng-pass-99",
-            "password2": "Str0ng-pass-99"}, follow=True)
+            "password2": "Str0ng-pass-99", "accept_privacy": "on"}, follow=True)
         self.assertContains(resp, "Account created")
 
     def test_login_shows_message_and_lands_on_student_dashboard(self):

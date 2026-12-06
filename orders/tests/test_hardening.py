@@ -177,7 +177,7 @@ class HardeningTests(LocalStorageTestMixin, TestCase):
 
     def test_duplicate_email_submitted_at_once_shows_form_error(self):
         data = {"email": "h-new@x.test", "full_name": "New", "phone_number": "",
-                "password1": PASSWORD, "password2": PASSWORD}
+                "password1": PASSWORD, "password2": PASSWORD, "accept_privacy": "on"}
         User.objects.create_user("h-new@x.test", PASSWORD, full_name="First")
         with patch.object(SignupForm, "clean_email", lambda self: self.cleaned_data["email"]), \
                 patch.object(User, "validate_unique", lambda *a, **k: None), \

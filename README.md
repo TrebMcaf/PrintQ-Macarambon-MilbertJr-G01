@@ -20,6 +20,8 @@ Built with Django 5.2 and PostgreSQL (Supabase) for CSIT327 Information Manageme
 - Operators can search the queue, pause and resume online orders, and scan a customer's QR code to open an order
 - Operators can browse every order, including completed and cancelled ones, and filter by status, date and search text
 - Admin pages for managing students, operators, shop details and print rates
+- Students (or an admin) can delete the uploaded files of a completed or cancelled order. The stored PDFs and file names are removed; the order, prices and history are kept
+- A public Privacy Notice, with a consent checkbox on sign up (Data Privacy Act of 2012)
 
 ## Roles
 
@@ -61,6 +63,37 @@ a merchant find the order quickly without typing the code. Operators have **Scan
 to the queue search: a live camera, **Scan from a photo**, and a typed-code box. A scanned code opens that
 order. The live camera needs HTTPS or `localhost`; the photo and typed-code ways work anywhere.
 Printing never depends on the QR code.
+
+## Deployment
+
+- **Deployment link:** https://printq.kinuseka.us (HTTPS, public, no hosting login needed)
+- **Final SRS:** `docs/PrintQ-Macarambon-MilbertJr-G01-SRS.pdf` (and `.docx`)
+- **Where it runs:** a self-managed Linux server (not Render or Railway), with the database on a hosted
+  PostgreSQL service (Supabase). No SQLite and no local database is used in production.
+
+### Test accounts (test passwords only)
+
+| Role | Email | Password |
+|---|---|---|
+| Student | `student@printq.test` | `nope1089` |
+| Operator | `operator@printq.test` | `test123` |
+| Admin | `admin@printq.test` | `test123` |
+
+### Deployment steps followed
+
+1. Merged the finished work into `main` through pull requests (work branch, then `develop`, then `main`).
+2. Created a hosted PostgreSQL database and put its address in `DATABASE_URL` on the server. Secrets
+   (`DJANGO_SECRET_KEY`, `DATABASE_URL`, storage keys) live only in the server's `.env`, never in the code.
+3. Set `DJANGO_DEBUG=0`, and `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` to `printq.kinuseka.us`.
+4. Ran `deploy/deploy.cmd` from `main`. It runs the checks and tests, uploads the code over SSH, installs
+   `requirements.txt` in a virtual environment, runs `python manage.py migrate`, runs
+   `python manage.py collectstatic` (static files are served by WhiteNoise), seeds the starter accounts,
+   and reloads the app under PM2.
+5. gunicorn (2 workers, port 8010) serves the app, behind Cloudflare, which provides HTTPS.
+6. Opened the site in a private window and checked login, the core feature (placing and tracking an
+   order, the operator queue) and the custom 404 page.
+
+Full details, rollback and the server layout are in `deploy/DEPLOY.md`.
 
 ## Setup
 

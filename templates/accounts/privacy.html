@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Privacy Notice{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Privacy Notice</h1>
+  <p class="lead-sm">How PrintQ handles your personal data, in line with the Data Privacy Act of 2012 (RA 10173).</p>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <h2 class="section-title">What we collect</h2>
+    <ul>
+      <li>Your name, email address and, if you give it, your contact number.</li>
+      <li>The PDF files you upload, their names, page counts and your print choices.</li>
+      <li>Your orders: tracking code, prices, notes and every status change.</li>
+    </ul>
+
+    <h2 class="section-title mt-4">Why we collect it</h2>
+    <p>Only to run your print orders: to identify you, price and print your files, tell you when an order
+      is ready and keep a record of what was done. We do not sell or share your data.</p>
+
+    <h2 class="section-title mt-4">Who can see it</h2>
+    <ul>
+      <li>You, for your own account and orders.</li>
+      <li>The shop's operators, who open your files only to print your order, and admins, who manage accounts.</li>
+    </ul>
+
+    <h2 class="section-title mt-4">How it is protected</h2>
+    <ul>
+      <li>Files are kept in private storage that is never public. Operators open them through short-lived links.</li>
+      <li>Passwords are stored hashed. Every page checks your role, and you cannot open another student's order.</li>
+      <li>Files that you upload but never turn into an order are deleted automatically after 24 hours.</li>
+    </ul>
+
+    <h2 class="section-title mt-4">How long we keep it, and your choices</h2>
+    <ul>
+      <li><strong>Your files:</strong> once an order is completed or cancelled you can open it and choose
+        <em>Delete uploaded files</em>. This removes the stored PDFs and their file names for good.</li>
+      <li><strong>Your order record:</strong> the order, its totals and its status history are kept as the shop's
+        business record, but they no longer contain your files.</li>
+      <li><strong>Your details:</strong> you can view and correct your name, email and contact number on your profile page.</li>
+    </ul>
+
+    <h2 class="section-title mt-4">Contact</h2>
+    <p class="mb-0">For questions or to ask about your data, contact
+      {% if shop %}<strong>{{ shop.name }}</strong>{% if shop.location %}, {{ shop.location }}{% endif %}{% if shop.contact_phone %}, <a href="tel:{{ shop.contact_phone }}">{{ shop.contact_phone }}</a>{% endif %}{% else %}the print shop{% endif %}.</p>
+  </div>
+</div>
+{% endblock %}

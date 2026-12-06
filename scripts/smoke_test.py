@@ -136,7 +136,8 @@ def main():
         email = f"smoke-{secrets.token_hex(4)}@printq.test"
         pw = "Smoke-" + secrets.token_urlsafe(10)
         code, final, html = s.post_form("/accounts/signup/", {
-            "email": email, "full_name": "Smoke Student", "password1": pw, "password2": pw})
+            "email": email, "full_name": "Smoke Student", "password1": pw, "password2": pw,
+            "accept_privacy": "on"})
         check("sign up a new student lands on the student dashboard",
               code == 200 and final == "/dashboard/student/" and "Account created" in html, f"got {code} at {final}")
         expect(s, "/orders/new/", contains="Review order")
