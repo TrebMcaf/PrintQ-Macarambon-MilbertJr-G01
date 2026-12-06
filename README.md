@@ -21,6 +21,7 @@ Built with Django 5.2 and PostgreSQL (Supabase) for CSIT327 Information Manageme
 - Operators can browse every order, including completed and cancelled ones, and filter by status, date and search text
 - Admin pages for managing students, operators, shop details and print rates
 - Students (or an admin) can delete the uploaded files of a completed or cancelled order. The stored PDFs and file names are removed; the order, prices and history are kept
+- Students confirm their email address with a link before they can log in (an admin can confirm one by hand)
 - A public Privacy Notice, with a consent checkbox on sign up (Data Privacy Act of 2012)
 
 ## Roles
@@ -120,6 +121,24 @@ Full details, rollback and the server layout are in `deploy/DEPLOY.md`.
    ```
    python manage.py runserver
    ```
+
+## Email confirmation
+
+A new student account is created as unconfirmed. PrintQ emails a link that works for 24 hours, and the
+student can log in only after opening it. The link is signed with Django's own tools, so there is no extra
+table, and it stops working if the email changes. The "Check your email" page lets the student ask for a new
+email once a minute. Accounts that already existed, the starter accounts and accounts an admin creates are
+confirmed. An admin can also open a student's page and press **Mark email as confirmed**.
+
+- **Without a mail server (the default for a fresh clone):** nothing is sent. The email, with its link, is
+  printed in the terminal where `runserver` is running, and with `DJANGO_DEBUG=1` the link is also shown on
+  the "Check your email" page. Click it to confirm.
+- **With a mail server:** fill in `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` in
+  `.env` (Gmail, Brevo and a local mail server are shown in `.env.example`). Django's SMTP backend then sends
+  the mail.
+- **Turning it on or off:** `EMAIL_CONFIRMATION_REQUIRED=1` or `0`. When it is empty, confirmation is required
+  if a mail server is set or `DJANGO_DEBUG=1`, and not required on a live server (DEBUG off) with no mail
+  server, so nobody gets locked out.
 
 ## Connecting to Supabase
 
