@@ -8,12 +8,6 @@
   </div>
   <div class="card auth-card">
     <div class="card-body">
-      {% if dev_link %}
-      <div class="alert alert-info" role="status">
-        <strong>No mail server is set up here,</strong> so the email was printed in the server console. For testing, use this link:
-        <div class="mt-2"><a href="{{ dev_link }}">{{ dev_link }}</a></div>
-      </div>
-      {% endif %}
       <h2 class="section-title">Did not get it?</h2>
       <p class="text-muted">Check your spam folder, or ask for a new email. You can ask once a minute.</p>
       <form method="post" action="{% url 'accounts:confirm_resend' %}">

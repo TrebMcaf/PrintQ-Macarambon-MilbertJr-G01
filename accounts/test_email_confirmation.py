@@ -180,15 +180,8 @@ class ConfirmationSwitchTests(TestCase):
         self.assertTrue(User.objects.get(email="new@x.test").email_confirmed)
         self.assertEqual(len(mail.outbox), 0)
 
-    @override_settings(EMAIL_CONFIRMATION_REQUIRED=True, DEBUG=True,
-                       EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
-    def test_console_mode_shows_the_link_on_the_page(self):
-        self.client.post(reverse("accounts:signup"), DATA)
-        resp = self.client.get(reverse("accounts:confirm_sent"))
-        self.assertContains(resp, "printed in the server console")
-        self.assertContains(resp, "/accounts/confirm/")
-
-    @override_settings(EMAIL_CONFIRMATION_REQUIRED=True, DEBUG=False)
-    def test_the_link_is_never_shown_on_the_page_when_debug_is_off(self):
-        self.client.post(reverse("accounts:signup"), DATA)
-        self.assertNotContains(self.client.get(reverse("accounts:confirm_sent")), "printed in the server console")
+    def test_the_confirmation_link_is_never_shown_on_the_page(self):
+        with override_settings(EMAIL_CONFIRMATION_REQUIRED=True):
+            self.client.post(reverse("accounts:signup"), DATA)
+            resp = self.client.get(reverse("accounts:confirm_sent"))
+        self.assertNotContains(resp, "/accounts/confirm/e")

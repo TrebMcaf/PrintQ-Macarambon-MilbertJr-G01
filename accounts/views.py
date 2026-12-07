@@ -34,18 +34,10 @@ def signup(request):
 PENDING_KEY = "printq_pending_confirm"
 
 
-def _dev_link(request, user):
-    """With the console mail backend (no mail server), show the link so the flow can still be tried."""
-    if settings.DEBUG and settings.EMAIL_BACKEND.endswith("console.EmailBackend") and user and not user.email_confirmed:
-        return emailconfirm.link_for(request, user)
-    return None
-
-
 def confirm_sent(request):
     """'Check your email' page, with a form to ask for a new link."""
     email = request.session.get(PENDING_KEY, "")
-    user = User.objects.filter(email__iexact=email).first() if email else None
-    return render(request, "accounts/confirm_sent.html", {"email": email, "dev_link": _dev_link(request, user)})
+    return render(request, "accounts/confirm_sent.html", {"email": email})
 
 
 def confirm_email(request, token):
