@@ -1,0 +1,10 @@
+{% autoescape off %}Hi {{ name }},
+
+Welcome to PrintQ. Please confirm your email address by opening this link:
+
+{{ link }}
+
+The link works for {{ hours }} hours. If you did not sign up, you can ignore this email and nothing will happen.
+
+{{ shop_name }}
+{% endautoescape %}

@@ -21,6 +21,7 @@ Built with Django 5.2 and PostgreSQL (Supabase) for CSIT327 Information Manageme
 - Operators can browse every order, including completed and cancelled ones, and filter by status, date and search text
 - Admin pages for managing students, operators, shop details and print rates
 - Students (or an admin) can delete the uploaded files of a completed or cancelled order. The stored PDFs and file names are removed; the order, prices and history are kept
+- Students confirm their email address with a link before they can log in (an admin can confirm one by hand)
 - A public Privacy Notice, with a consent checkbox on sign up (Data Privacy Act of 2012)
 
 ## Roles
@@ -85,7 +86,8 @@ Printing never depends on the QR code.
 2. Created a hosted PostgreSQL database and put its address in `DATABASE_URL` on the server. Secrets
    (`DJANGO_SECRET_KEY`, `DATABASE_URL`, storage keys) live only in the server's `.env`, never in the code.
 3. Set `DJANGO_DEBUG=0`, and `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` to `printq.kinuseka.us`.
-4. Ran `deploy/deploy.cmd` from `main`. It runs the checks and tests, uploads the code over SSH, installs
+4. Deployed `main` with the GitHub Actions workflow `Deploy` (it runs after CI passes on `main`; `deploy/deploy.cmd` does the
+   same by hand). It runs the checks, uploads the code over SSH, installs
    `requirements.txt` in a virtual environment, runs `python manage.py migrate`, runs
    `python manage.py collectstatic` (static files are served by WhiteNoise), seeds the starter accounts,
    and reloads the app under PM2.
@@ -120,6 +122,24 @@ Full details, rollback and the server layout are in `deploy/DEPLOY.md`.
    ```
    python manage.py runserver
    ```
+
+## Email confirmation
+
+A new student account is created as unconfirmed. PrintQ emails a link that works for 24 hours, and the
+student can log in only after opening it. The link is signed with Django's own tools, so there is no extra
+table, and it stops working if the email changes. The "Check your email" page lets the student ask for a new
+email once a minute. Accounts that already existed, the starter accounts and accounts an admin creates are
+confirmed. An admin can also open a student's page and press **Mark email as confirmed**.
+
+- **With a mail server:** fill in `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` in
+  `.env` (Gmail, Brevo and a local mail server are shown in `.env.example`). Django's SMTP backend then sends
+  the mail, and confirmation is required.
+- **Without a mail server (the default for a fresh clone):** `EMAIL_HOST` is empty, so nothing could be sent.
+  Confirmation is then skipped: sign up works as usual and the student is logged in straight away, so nobody gets
+  locked out. A warning is printed in the server console at startup to say so. This does not depend on
+  `DJANGO_DEBUG`.
+- **Forcing it:** `EMAIL_CONFIRMATION_REQUIRED=1` requires confirmation even without a mail server (the email is
+  then only printed in the console, so use the admin button to confirm), and `0` turns it off even with one.
 
 ## Connecting to Supabase
 
@@ -180,7 +200,7 @@ and again with DEBUG off, creates the tables, seeds the data, starts the server 
 against it, including signing up a student. The PostgreSQL run also checks that, with DEBUG off, the app
 refuses to start without a secret key, and falls back to SQLite when there is no database address. The badge
 at the top of this file shows the latest result. If it is red, fix the problem before pushing anything else.
-Deployment to the server is separate and local, it does not use GitHub (see `deploy/DEPLOY.md`).
+A second workflow, `.github/workflows/deploy.yml`, deploys `main` to the server after CI passes, using secrets kept in a GitHub Environment (see `deploy/DEPLOY.md`). `deploy\deploy.cmd` is still there for deploying by hand.
 
 ## Error pages
 
