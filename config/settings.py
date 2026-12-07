@@ -169,6 +169,8 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or 
 # EMAIL_CONFIRMATION_REQUIRED=1 or 0 overrides this. The test suite turns it on only in the tests that check it.
 _required = os.environ.get("EMAIL_CONFIRMATION_REQUIRED", "")
 EMAIL_CONFIRMATION_REQUIRED = (_required == "1") if _required in ("0", "1") else bool(EMAIL_HOST)
+if TESTING:  # a developer's .env must not change the tests; tests that need it use override_settings
+    EMAIL_CONFIRMATION_REQUIRED = False
 EMAIL_CONFIRM_MAX_AGE = 24 * 60 * 60  # seconds a confirmation link stays valid
 EMAIL_RESEND_SECONDS = 60  # least wait between two emails to the same address
 
