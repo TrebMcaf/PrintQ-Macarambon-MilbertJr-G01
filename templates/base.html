@@ -66,10 +66,10 @@
       <div><strong>{{ shop.name }}</strong> · {{ shop.location }}{% if shop.contact_phone %} · <a href="tel:{{ shop.contact_phone }}">{{ shop.contact_phone }}</a>{% endif %}</div>
       {% if not shop.is_active %}<div>Online orders are paused.</div>{% endif %}
     {% endif %}
-    <div>Pay at the counter when you pick up · Cash or e-wallet · <a href="{% url 'accounts:privacy' %}">Privacy Notice</a></div>
-    {% if user.is_authenticated %}<div class="mt-1">
-      <a href="{% url 'orders:track' %}">Track an order</a>{% if user.is_student %} · <a href="{% url 'orders:my_orders' %}">My orders</a>{% endif %}
-    </div>{% endif %}
+    <nav class="footer-links" aria-label="Footer">
+      {% if user.is_authenticated %}<a href="{% url 'orders:track' %}">Track an order</a>{% if user.is_student %}<a href="{% url 'orders:my_orders' %}">My orders</a>{% endif %}{% endif %}
+      <a href="{% url 'accounts:privacy' %}">Privacy Notice</a>
+    </nav>
   </div>
 </footer>
 
