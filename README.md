@@ -130,15 +130,15 @@ table, and it stops working if the email changes. The "Check your email" page le
 email once a minute. Accounts that already existed, the starter accounts and accounts an admin creates are
 confirmed. An admin can also open a student's page and press **Mark email as confirmed**.
 
-- **Without a mail server (the default for a fresh clone):** nothing is sent. The email, with its link, is
-  printed in the terminal where `runserver` is running, and with `DJANGO_DEBUG=1` the link is also shown on
-  the "Check your email" page. Click it to confirm.
 - **With a mail server:** fill in `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` in
   `.env` (Gmail, Brevo and a local mail server are shown in `.env.example`). Django's SMTP backend then sends
-  the mail.
-- **Turning it on or off:** `EMAIL_CONFIRMATION_REQUIRED=1` or `0`. When it is empty, confirmation is required
-  if a mail server is set or `DJANGO_DEBUG=1`, and not required on a live server (DEBUG off) with no mail
-  server, so nobody gets locked out.
+  the mail, and confirmation is required.
+- **Without a mail server (the default for a fresh clone):** `EMAIL_HOST` is empty, so nothing could be sent.
+  Confirmation is then skipped: sign up works as usual and the student is logged in straight away, so nobody gets
+  locked out. A warning is printed in the server console at startup to say so. This does not depend on
+  `DJANGO_DEBUG`.
+- **Forcing it:** `EMAIL_CONFIRMATION_REQUIRED=1` requires confirmation even without a mail server (the email is
+  then only printed in the console, so use the admin button to confirm), and `0` turns it off even with one.
 
 ## Connecting to Supabase
 
