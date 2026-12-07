@@ -11,7 +11,7 @@
     <label class="form-label" for="all-q">Search</label>
     <input id="all-q" class="form-control" type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Code, student or file">
   </div>
-  <div class="col-6 col-lg-2">
+  <div class="col-12 col-sm-6 col-lg-2">
     <label class="form-label" for="all-status">Status</label>
     <select id="all-status" name="status" class="form-select">
       <option value="">All statuses</option>
@@ -26,8 +26,8 @@
     <label class="form-label" for="all-to">To</label>
     <input id="all-to" class="form-control" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}">
   </div>
-  <div class="col-6 col-lg-2 d-flex gap-2 align-items-center">
-    <button type="submit" class="btn btn-primary">Search</button>
+  <div class="col-12 col-lg-2 d-flex gap-2 align-items-center">
+    <button type="submit" class="btn btn-primary flex-grow-1 flex-lg-grow-0">Search</button>
     {% if filtered %}<a class="btn btn-link" href="{% url 'orders:all_orders' %}">Clear</a>{% endif %}
   </div>
 </form>

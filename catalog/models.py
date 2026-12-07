@@ -12,6 +12,7 @@ class Shop(models.Model):
     name = models.CharField(max_length=150)
     location = models.CharField(max_length=255)
     contact_phone = models.CharField(max_length=20, null=True, blank=True, validators=[phone_validator])
+    contact_email = models.EmailField(max_length=120, blank=True, default="")  # shown on the Privacy Notice
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
