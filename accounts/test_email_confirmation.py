@@ -54,6 +54,31 @@ class EmailConfirmationTests(TestCase):
         resp = self.client.post(reverse("accounts:login"), {"username": "new@x.test", "password": "wrong-pass-1"})
         self.assertNotContains(resp, "confirm your email address first")
 
+    # --- the email itself
+    def test_email_has_a_text_part_and_an_html_part_with_the_same_link(self):
+        self.signup()
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Confirm your PrintQ account")
+        self.assertIn("Hi New Student", message.body)
+        (html, mimetype), = message.alternatives
+        self.assertEqual(mimetype, "text/html")
+        link = self.link_from_mail()
+        self.assertIn(f'href="{link}"', html)
+        self.assertIn("Confirm my email", html)
+        self.assertIn("New Student", html)
+
+    def test_html_email_escapes_the_name_and_loads_nothing_from_outside(self):
+        self.signup(full_name="<script>alert(1)</script>")
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn("<img", html)
+        self.assertNotIn("<link", html)
+
+    def test_text_part_does_not_escape_the_name(self):
+        self.signup(full_name="Ana & Co")
+        self.assertIn("Hi Ana & Co,", mail.outbox[0].body)
+
     # --- the link
     def test_link_confirms_and_then_login_works(self):
         self.signup()
@@ -127,7 +152,7 @@ class EmailConfirmationTests(TestCase):
         self.assertContains(resp, "Enter the email address")
 
     def test_mail_failure_keeps_the_account_and_offers_a_retry(self):
-        with patch("accounts.emailconfirm.send_mail", side_effect=OSError("down")):
+        with patch("accounts.emailconfirm.EmailMultiAlternatives.send", side_effect=OSError("down")):
             resp = self.signup()
         self.assertRedirects(resp, reverse("accounts:confirm_sent"))
         resp = self.client.get(reverse("accounts:confirm_sent"))

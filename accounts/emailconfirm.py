@@ -8,8 +8,11 @@ import smtplib
 from django.conf import settings
 from django.core import signing
 from django.core.cache import cache
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 from django.urls import reverse
+
+from catalog.models import Shop
 
 from .models import User
 
@@ -40,13 +43,17 @@ def link_for(request, user) -> str:
 
 
 def send_confirmation(request, user) -> str | None:
-    """Email the link. Returns the link, or None if the mail could not be sent."""
+    """Email the link as a plain-text message with an HTML version. Returns the link, or None if it was not sent."""
     link = link_for(request, user)
-    hours = settings.EMAIL_CONFIRM_MAX_AGE // 3600
-    body = (f"Hi {user.full_name},\n\nWelcome to PrintQ. Please confirm your email address by opening this link:\n\n"
-            f"{link}\n\nThe link works for {hours} hours. If you did not sign up, ignore this email.\n\nPrintQ")
+    shop = Shop.current()
+    context = {"name": user.full_name, "link": link, "hours": settings.EMAIL_CONFIRM_MAX_AGE // 3600,
+               "shop_name": shop.name if shop else "PrintQ"}
+    message = EmailMultiAlternatives(
+        "Confirm your PrintQ account", render_to_string("emails/confirm_email.txt", context),
+        settings.DEFAULT_FROM_EMAIL, [user.email])
+    message.attach_alternative(render_to_string("emails/confirm_email.html", context), "text/html")
     try:
-        send_mail("Confirm your PrintQ account", body, settings.DEFAULT_FROM_EMAIL, [user.email])
+        message.send()
     except (OSError, smtplib.SMTPException):
         return None
     return link
