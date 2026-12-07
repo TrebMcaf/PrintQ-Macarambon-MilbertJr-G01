@@ -157,8 +157,12 @@ class AdminUserCreateForm(SignupForm):
 class ShopForm(forms.ModelForm):
     class Meta:
         model = Shop
-        fields = ["name", "location", "contact_phone", "is_active"]
-        labels = {"is_active": "Accepting online orders", "contact_phone": "Contact phone"}
+        fields = ["name", "location", "contact_email", "contact_phone", "is_active"]
+        labels = {"is_active": "Accepting online orders", "contact_phone": "Contact phone", "contact_email": "Contact email"}
+        help_texts = {
+            "contact_email": "Shown on the Privacy Notice as the contact for questions about personal data. Optional.",
+            "contact_phone": "Shown in the page footer and on the Privacy Notice. Optional.",
+        }
 
 
 RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False,
