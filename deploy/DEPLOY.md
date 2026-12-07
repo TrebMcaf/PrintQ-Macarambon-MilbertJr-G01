@@ -1,5 +1,57 @@
 # Deploying PrintQ to the remote server
 
+There are two ways to deploy. Both end in the same server script (`remote_deploy.sh`), so the result is the same.
+
+1. **Automatic, from GitHub (recommended).** Every merge or push to `main` deploys after CI passes. See "Automatic deploy from GitHub" below.
+2. **Manual, from your PC.** `deploy\deploy.cmd` sends the files on your PC over SSH. It is described in the rest of this file.
+
+## Automatic deploy from GitHub
+
+The workflow `.github/workflows/deploy.yml` runs after the **CI** workflow succeeds on `main`. It checks out that exact commit, runs
+`manage.py check` and the migration check, builds the server `.env` from one secret, uploads the code and runs `remote_deploy.sh` on the server.
+That script migrates the database, collects static files, reloads the app, runs the smoke test and **rolls back by itself** if
+anything fails. At the end the workflow opens `https://<DEPLOY_DOMAIN>/accounts/login/` and warns if it does not answer 200 (the server has already passed its own checks by then).
+
+Nothing private is in the repository. Everything lives in a GitHub **Environment** called `production`.
+
+### One-time setup
+1. GitHub repository > **Settings > Environments > New environment** > name it `production`.
+   Optional: under *Deployment protection rules* add yourself as a required reviewer if you want to approve each deploy.
+2. In that environment add these **secrets**:
+
+| Secret | What | Needed |
+|---|---|---|
+| `PRODUCTION_ENV` | The whole production `.env` as one block of text (start from `deploy/production.env.example`) | Yes |
+| `SSH_HOST` | Server address | Yes |
+| `SSH_PRIVATE_KEY` | Private key (the whole file, including the BEGIN and END lines) for the server user | Yes |
+| `SSH_PORT` | SSH port, if it is not 22 | If not 22 |
+| `SSH_USER` | Server user. Default `root` | If not root |
+| `SSH_KNOWN_HOSTS` | The server's host key, so the runner trusts only your server. Get it with `ssh-keyscan -p <port> <host>` | Recommended |
+
+3. Optional **variable** (not secret): `APP_PORT` if gunicorn does not use 8010.
+4. The server must accept SSH from GitHub's runners (their addresses change), and the key must be listed in the server user's `authorized_keys`.
+   Use a key that is only for deploying.
+
+`PRODUCTION_ENV` holds the database password and the seed passwords, so it must be a **secret**, not a variable. GitHub hides secrets in the logs, and
+`deploy/build_env.py` also masks every value line by line. The server never receives `DEPLOY_DOMAIN`, `DEPLOY_PUBLIC_PORT`, `DJANGO_SECRET_KEY`
+or any `TEST_*` value, and `DJANGO_DEBUG` is forced to 0.
+
+### Running it
+- Merging a pull request into `main` starts it by itself, once CI is green on `main`.
+- To run it by hand: **Actions > Deploy > Run workflow**, from the `main` branch.
+- If `main` moves on while a deploy waits, the older run skips itself and the newest commit is the one deployed.
+- Do not run `deploy.cmd` at the same moment as the workflow.
+
+### Changing a setting later
+Edit the `PRODUCTION_ENV` secret and run the workflow again. The server `.env` is replaced on every deploy (the previous 3 copies are kept on the server).
+
+### If a deploy fails
+Open the failed run in the Actions tab. A failure before the switch leaves the running site untouched. A failure after it rolls back to the previous release.
+Database migrations are not reversed (see "Releases and rollback" below).
+
+---
+
+# Manual deploy from your PC
 This deploys the code that is on your PC, straight over SSH. GitHub is not involved: the server never clones or fetches anything, and you do not have to commit or push first. (CI on GitHub still runs on pushes, but it is separate from deployment.)
 
 Nothing in git contains the server address, user, port or key. The script reads those from your `FreeRemote.cmd` file each time, and it builds the app settings from your local `.env`.

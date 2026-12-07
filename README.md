@@ -86,7 +86,8 @@ Printing never depends on the QR code.
 2. Created a hosted PostgreSQL database and put its address in `DATABASE_URL` on the server. Secrets
    (`DJANGO_SECRET_KEY`, `DATABASE_URL`, storage keys) live only in the server's `.env`, never in the code.
 3. Set `DJANGO_DEBUG=0`, and `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` to `printq.kinuseka.us`.
-4. Ran `deploy/deploy.cmd` from `main`. It runs the checks and tests, uploads the code over SSH, installs
+4. Deployed `main` with the GitHub Actions workflow `Deploy` (it runs after CI passes on `main`; `deploy/deploy.cmd` does the
+   same by hand). It runs the checks, uploads the code over SSH, installs
    `requirements.txt` in a virtual environment, runs `python manage.py migrate`, runs
    `python manage.py collectstatic` (static files are served by WhiteNoise), seeds the starter accounts,
    and reloads the app under PM2.
@@ -199,7 +200,7 @@ and again with DEBUG off, creates the tables, seeds the data, starts the server 
 against it, including signing up a student. The PostgreSQL run also checks that, with DEBUG off, the app
 refuses to start without a secret key, and falls back to SQLite when there is no database address. The badge
 at the top of this file shows the latest result. If it is red, fix the problem before pushing anything else.
-Deployment to the server is separate and local, it does not use GitHub (see `deploy/DEPLOY.md`).
+A second workflow, `.github/workflows/deploy.yml`, deploys `main` to the server after CI passes, using secrets kept in a GitHub Environment (see `deploy/DEPLOY.md`). `deploy\deploy.cmd` is still there for deploying by hand.
 
 ## Error pages
 
