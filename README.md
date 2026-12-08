@@ -23,14 +23,17 @@ Built with Django 5.2 and PostgreSQL (Supabase) for CSIT327 Information Manageme
 - Students (or an admin) can delete the uploaded files of a completed or cancelled order. The stored PDFs and file names are removed; the order, prices and history are kept
 - Students confirm their email address with a link before they can log in (an admin can confirm one by hand)
 - A public Privacy Notice, with a consent checkbox on sign up (Data Privacy Act of 2012)
+- Forgot password: a link emailed to the account, valid for 1 hour and usable once. The answer is the same whether or not the email has an account
+- Admins can anonymize an account: the name, email, contact number, order notes and stored files are permanently removed, and the orders and their history are kept
+- Reports of finished orders by day, week, month and year (orders completed, pages printed, revenue collected, orders cancelled), with a CSV download for audits. Select a period to see the orders counted in it
 
 ## Roles
 
 | Role | What they can do |
 |---|---|
 | Student | Place orders, track, search, cancel and edit the notes of their own orders, show an optional QR code, edit their profile |
-| Operator | Work through the queue, search it, browse all orders with filters, scan QR codes, download files, update order status, pause and resume online orders |
-| Admin | Oversee students and operators, add operator accounts, edit shop details and print rates |
+| Operator | Work through the queue, search it, browse all orders with filters, scan QR codes, download files, update order status, pause and resume online orders, view the reports |
+| Admin | Oversee students and operators, add operator accounts, deactivate or anonymize accounts, edit shop details and print rates, view the reports (admins cannot open the queue or the uploaded files) |
 
 Students register through the sign up page. Operator accounts are created by an admin. The first
 operator and admin accounts are created by the `seed` command using the emails and passwords in `.env`.
@@ -172,6 +175,10 @@ If `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are set in `.env`, uploaded PDFs ar
 Supabase Storage bucket. Otherwise they are saved in the local `private_uploads/` folder. In both cases
 only operators can download the files, and only through the app.
 
+`SUPABASE_SERVICE_KEY` can be the legacy `service_role` key (a long token starting with `eyJ`) or one of
+Supabase's newer secret keys (starting with `sb_secret_`). PrintQ detects which one it is and sends it the
+way Supabase expects. Create the bucket as a private bucket named in `SUPABASE_BUCKET` (default `print-files`).
+
 ## Running the tests
 
 Before every commit, run these three and make sure they pass:
@@ -259,5 +266,5 @@ The business rules are enforced here:
 - [x] Optional QR code and operator QR scanner (live camera checked on a phone)
 - [x] Hardening: validation, access control, error pages, data integrity and automated tests
 - [x] Clean-up of uploads that never become orders
-- [ ] Daily sales report
+- [x] Reports of finished orders by day, week, month and year
 - [ ] Clean-up of files from completed orders
