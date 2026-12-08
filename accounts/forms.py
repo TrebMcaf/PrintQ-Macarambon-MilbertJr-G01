@@ -1,7 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth import password_validation
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.forms import modelformset_factory
@@ -167,3 +167,11 @@ class ShopForm(forms.ModelForm):
 
 RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False,
                                    edit_only=True)  # rates are edited here, never created
+
+
+class ResetRequestForm(PasswordResetForm):
+    """Asks for the account's email. Inactive accounts and accounts without a usable password (such as an
+    anonymized account) never get a link: Django's get_users skips both."""
+
+    email = forms.EmailField(label="Email", max_length=120, widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+

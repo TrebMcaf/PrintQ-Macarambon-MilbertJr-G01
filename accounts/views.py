@@ -1,14 +1,20 @@
+import logging
+import smtplib
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from django.urls import reverse_lazy
 
 from . import emailconfirm
-from .forms import EmailLoginForm, ProfileForm, SignupForm, save_unique_email
+from catalog.models import Shop
+
+from .forms import EmailLoginForm, ProfileForm, ResetRequestForm, SignupForm, save_unique_email
 from .models import User
 
 
@@ -119,3 +125,52 @@ class PasswordChangeView(auth_views.PasswordChangeView):
         response = super().form_valid(form)  # Django keeps the session valid (update_session_auth_hash)
         messages.success(self.request, "Password changed.")
         return response
+
+
+# --- Forgot password (Django's reset flow: signed, single-use, expiring link) -----------------------------------
+logger = logging.getLogger(__name__)
+
+
+def _reset_hours() -> int:
+    return max(1, settings.PASSWORD_RESET_TIMEOUT // 3600)
+
+
+class PasswordResetView(auth_views.PasswordResetView):
+    """Ask for an email. The answer is the same whether or not an account exists, so the page cannot be used to
+    find accounts. One request per address per minute, and a mail server failure is logged, not shown."""
+
+    template_name = "accounts/password_reset.html"
+    form_class = ResetRequestForm
+    email_template_name = "emails/password_reset.txt"
+    html_email_template_name = "emails/password_reset.html"
+    subject_template_name = "emails/password_reset_subject.txt"
+    success_url = reverse_lazy("accounts:password_reset_done")
+
+    def form_valid(self, form):
+        email = form.cleaned_data["email"].strip().lower()
+        if cache.add("password-reset:" + email, 1, settings.EMAIL_RESEND_SECONDS):
+            shop = Shop.current()
+            self.extra_email_context = {"hours": _reset_hours(), "shop_name": shop.name if shop else "PrintQ"}
+            try:
+                return super().form_valid(form)
+            except (OSError, smtplib.SMTPException):
+                logger.exception("Password reset email could not be sent")
+        return redirect(self.get_success_url())
+
+
+class PasswordResetDoneView(auth_views.PasswordResetDoneView):
+    template_name = "accounts/password_reset_done.html"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(hours=_reset_hours(), **kwargs)
+
+
+class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    template_name = "accounts/password_reset_confirm.html"
+    success_url = reverse_lazy("accounts:password_reset_complete")
+    post_reset_login = False
+
+
+class PasswordResetCompleteView(auth_views.PasswordResetCompleteView):
+    template_name = "accounts/password_reset_complete.html"
+
