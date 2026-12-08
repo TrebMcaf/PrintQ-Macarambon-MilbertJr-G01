@@ -173,6 +173,7 @@ if TESTING:  # a developer's .env must not change the tests; tests that need it 
     EMAIL_CONFIRMATION_REQUIRED = False
 EMAIL_CONFIRM_MAX_AGE = 24 * 60 * 60  # seconds a confirmation link stays valid
 EMAIL_RESEND_SECONDS = 60  # least wait between two emails to the same address
+PASSWORD_RESET_TIMEOUT = 60 * 60  # seconds a "forgot password" link stays valid (Django setting)
 
 # Bootstrap alert classes: Django "error" messages render as alert-danger.
 from django.contrib.messages import constants as message_constants  # noqa: E402

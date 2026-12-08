@@ -15,6 +15,7 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button type="submit" class="btn btn-primary w-100">Log in</button>
       </form>
+      <p class="mt-3 mb-0"><a href="{% url 'accounts:password_reset' %}">Forgot your password?</a></p>
       {% if form.unconfirmed %}<p class="mt-3 mb-0"><a href="{% url 'accounts:confirm_sent' %}">Send me a new confirmation email</a></p>{% endif %}
       <p class="text-muted mt-3 mb-0">No account? <a href="{% url 'accounts:signup' %}">Sign up as a student</a>.</p>
     </div>
