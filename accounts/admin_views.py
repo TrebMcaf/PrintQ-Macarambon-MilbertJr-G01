@@ -23,7 +23,8 @@ from orders.search import clean_query
 from .decorators import admin_required
 from .forms import EMAIL_TAKEN, AdminUserCreateForm, AdminUserForm, RateFormSet, ShopForm, save_unique_email
 from .models import Role, User
-from .services import apply_account_change, can_reset_password, is_locked
+from .services import (ALREADY_ANON_MSG_CHANGE, anonymize_account, apply_account_change, can_reset_password,
+                       check_anonymize, is_anonymized, is_locked)
 
 ZERO = Decimal("0.00")
 
@@ -89,15 +90,52 @@ def user_detail(request, user_id):
     target = get_object_or_404(User, pk=user_id)
     is_self = target.pk == request.user.pk
     locked = is_locked(target)
+    anonymized = is_anonymized(target)
     ctx = {
         "target": target,
         "orders": Order.objects.filter(user=target).order_by("-created_at"),
         "is_self": is_self,
         "locked": locked,
-        "can_toggle": not is_self and not locked,
-        "can_reset": can_reset_password(request.user, target),
+        "can_toggle": not is_self and not locked and not anonymized,
+        "can_reset": can_reset_password(request.user, target) and not anonymized,
+        "anonymized": anonymized,
+        "anonymize_state": _anonymize_state(request.user, target),
     }
     return render(request, "manage/user_detail.html", ctx)
+
+
+def _anonymize_state(actor, target):
+    """What the 'Remove personal data' section of the user page should show: (kind, message).
+
+    kind is 'ready' (button enabled), 'blocked' (button disabled, message says why) or 'hidden'.
+    """
+    if is_anonymized(target) or target.pk == actor.pk or is_locked(target) or target.role == Role.ADMIN:
+        return "hidden", ""
+    try:
+        check_anonymize(actor, target)
+    except ValidationError as exc:
+        return "blocked", exc.messages[0]
+    return "ready", ""
+
+
+@require_POST
+@admin_required
+def anonymize_user(request, user_id):
+    """Permanently remove a student's or operator's personal details. The admin must type the account's email."""
+    target = get_object_or_404(User, pk=user_id)
+    back = redirect("admin_user_detail", user_id=target.pk)
+    if request.POST.get("confirm", "").strip().lower() != target.email.lower():
+        messages.error(request, "The email you typed does not match this account. Nothing was changed.")
+        return back
+    name = target.full_name
+    try:
+        anonymize_account(request.user, target.pk)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(request, f"{name}'s personal details were permanently removed. "
+                                  "Their orders and history are kept.")
+    return back
 
 
 @admin_required
@@ -142,6 +180,9 @@ def user_password(request, user_id):
     target = get_object_or_404(User, pk=user_id)
     if not can_reset_password(request.user, target):
         raise PermissionDenied
+    if is_anonymized(target):
+        messages.error(request, ALREADY_ANON_MSG_CHANGE)
+        return redirect("admin_user_detail", user_id=target.pk)
     form = SetPasswordForm(target, request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -158,7 +199,9 @@ def user_password(request, user_id):
 def confirm_user_email(request, user_id):
     """Let an admin confirm a student's email by hand, for example when the confirmation mail never arrived."""
     target = get_object_or_404(User, pk=user_id)
-    if target.email_confirmed:
+    if is_anonymized(target):
+        messages.error(request, ALREADY_ANON_MSG_CHANGE)
+    elif target.email_confirmed:
         messages.info(request, f"{target.full_name}'s email was already confirmed.")
     else:
         target.email_confirmed = True
