@@ -68,7 +68,7 @@ Printing never depends on the QR code.
 ## Deployment
 
 - **Deployment link:** https://printq.kinuseka.us (HTTPS, public, no hosting login needed)
-- **Final SRS:** `docs/PrintQ-Macarambon-MilbertJr-G01-SRS.pdf` (and `.docx`)
+- **Final SDD:** `docs/PrintQ-Macarambon-MilbertJr-G01-SDD.pdf` (and `.docx`)
 - **Where it runs:** a self-managed Linux server (not Render or Railway), with the database on a hosted
   PostgreSQL service (Supabase). No SQLite and no local database is used in production.
 
@@ -79,6 +79,9 @@ Printing never depends on the QR code.
 | Student | `student@printq.test` | `nope1089` |
 | Operator | `operator@printq.test` | `test123` |
 | Admin | `admin@printq.test` | `test123` |
+
+A new student sign up on the live site must be confirmed with a link emailed to the address given, so use a real
+inbox for it. The three accounts above are already confirmed and work without any email.
 
 ### Deployment steps followed
 
@@ -92,7 +95,10 @@ Printing never depends on the QR code.
    `python manage.py collectstatic` (static files are served by WhiteNoise), seeds the starter accounts,
    and reloads the app under PM2.
 5. gunicorn (2 workers, port 8010) serves the app, behind Cloudflare, which provides HTTPS.
-6. Opened the site in a private window and checked login, the core feature (placing and tracking an
+6. Set the `EMAIL_*` settings so the sign up confirmation email is sent through Amazon SES over SMTP. The server's
+   network provider blocks outbound SMTP on ports 587 and 465, so the live site uses `EMAIL_PORT=2587`, which SES
+   also accepts.
+7. Opened the site in a private window and checked login, the core feature (placing and tracking an
    order, the operator queue) and the custom 404 page.
 
 Full details, rollback and the server layout are in `deploy/DEPLOY.md`.
