@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied, SuspiciousFileOperation, Va
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET, require_POST
@@ -15,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.decorators import operator_required, student_required
 from catalog.models import PrintRate, Shop
 
+from . import reports as report_tools
 from . import services, storage
 from .dashboards import queue_groups
 from .forms import DocumentFormSet, NotesForm
@@ -367,3 +369,34 @@ def track(request):
             orders = orders.filter(user=request.user)  # a student can track only their own orders
         order = orders.first()
     return render(request, "orders/track.html", {"code": code, "order": order, "searched": bool(code)})
+
+
+@login_required
+def reports(request):
+    """Totals of finished orders by day, week, month or year, for audits. Operators and admins; no personal data."""
+    if not (request.user.is_operator or request.user.is_admin):
+        raise PermissionDenied
+    report = report_tools.build_report(request.GET.get("period", "day"))
+    start = report_tools.parse_start(request.GET.get("start"), report["period"])
+    if start:  # one row of the report: the orders behind it
+        detail = report_tools.build_detail(report["period"], start)
+        if request.GET.get("format") == "csv":
+            response = HttpResponse(content_type="text/csv; charset=utf-8")
+            response["Content-Disposition"] = (
+                f'attachment; filename="printq-{report["period"]}-{start:%Y%m%d}-orders.csv"')
+            report_tools.write_detail_csv(response, detail)
+            return response
+        return render(request, "orders/reports.html", {
+            "report": report, "periods": report_tools.PERIODS, "detail": detail,
+            # long periods are split into pages; the totals above still count every order
+            "completed_page": Paginator(detail["completed"], report_tools.DETAIL_PAGE_SIZE).get_page(request.GET.get("page")),
+            "cancelled_page": Paginator(detail["cancelled"], report_tools.DETAIL_PAGE_SIZE).get_page(request.GET.get("cpage")),
+        })
+    if request.GET.get("format") == "csv":
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="printq-{report["period"]}-report-{timezone.localdate():%Y%m%d}.csv"')
+        report_tools.write_csv(response, report)
+        return response
+    return render(request, "orders/reports.html", {"report": report, "periods": report_tools.PERIODS})
+

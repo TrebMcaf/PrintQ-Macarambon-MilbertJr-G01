@@ -9,6 +9,7 @@ urlpatterns = [
     path("new/", views.new_order, name="new_order"),
     path("queue/", views.queue, name="queue"),
     path("all/", views.all_orders, name="all_orders"),
+    path("reports/", views.reports, name="reports"),
     path("scan/", views.scan, name="scan"),
     path("scan/find/", views.scan_lookup, name="scan_lookup"),
     path("shop/status/", views.shop_status, name="shop_status"),
