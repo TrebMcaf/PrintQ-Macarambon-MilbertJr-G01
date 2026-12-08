@@ -1,9 +1,12 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.forms import modelformset_factory
+from django.urls import reverse
+from django.utils.html import format_html
 
 from catalog.models import PrintRate, Shop
 
@@ -27,10 +30,19 @@ def save_unique_email(form, save):
 class SignupForm(forms.ModelForm):
     password1 = forms.CharField(label="Password", widget=forms.PasswordInput)
     password2 = forms.CharField(label="Confirm password", widget=forms.PasswordInput)
+    accept_privacy = forms.BooleanField(
+        label="I have read and agree to the Privacy Notice",
+        error_messages={"required": "You need to agree to the Privacy Notice to create an account."},
+    )
 
     class Meta:
         model = User
         fields = ["email", "full_name", "phone_number"]  # role is never user-settable
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["accept_privacy"].help_text = format_html(
+            '<a href="{}" target="_blank" rel="noopener">Read the Privacy Notice</a>', reverse("accounts:privacy"))
 
     def clean_email(self):
         email = User.objects.normalize_email(self.cleaned_data["email"])
@@ -54,6 +66,7 @@ class SignupForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.role = Role.STUDENT
+        user.email_confirmed = not settings.EMAIL_CONFIRMATION_REQUIRED  # BR-28
         user.phone_number = self.cleaned_data.get("phone_number") or None
         user.set_password(self.cleaned_data["password1"])
         if commit:
@@ -68,6 +81,15 @@ class EmailLoginForm(AuthenticationForm):
         super().__init__(*args, **kwargs)
         self.fields["username"].widget = forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True})
         self.fields["username"].label = "Email"
+        self.unconfirmed = False
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.email_confirmed:  # BR-28
+            self.unconfirmed = True
+            raise forms.ValidationError(
+                "Please confirm your email address first. Open the link we emailed you, or ask for a new one.",
+                code="unconfirmed")
 
 
 class ProfileForm(forms.ModelForm):
@@ -119,9 +141,14 @@ class AdminUserCreateForm(SignupForm):
     role = forms.ChoiceField(choices=Role.choices, initial=Role.STUDENT)
     field_order = ["full_name", "email", "phone_number", "role", "password1", "password2"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.fields["accept_privacy"]  # the person agrees themselves when they first use the account
+
     def save(self, commit=True):
         user = super().save(commit=False)
         user.role = self.cleaned_data["role"]
+        user.email_confirmed = True  # the admin vouches for accounts they create
         if commit:
             user.save()
         return user
@@ -130,8 +157,12 @@ class AdminUserCreateForm(SignupForm):
 class ShopForm(forms.ModelForm):
     class Meta:
         model = Shop
-        fields = ["name", "location", "contact_phone", "is_active"]
-        labels = {"is_active": "Accepting online orders", "contact_phone": "Contact phone"}
+        fields = ["name", "location", "contact_email", "contact_phone", "is_active"]
+        labels = {"is_active": "Accepting online orders", "contact_phone": "Contact phone", "contact_email": "Contact email"}
+        help_texts = {
+            "contact_email": "Shown on the Privacy Notice as the contact for questions about personal data. Optional.",
+            "contact_phone": "Shown in the page footer and on the Privacy Notice. Optional.",
+        }
 
 
 RateFormSet = modelformset_factory(PrintRate, fields=["price_per_page", "is_active"], extra=0, can_delete=False,

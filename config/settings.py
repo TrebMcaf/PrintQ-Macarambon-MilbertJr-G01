@@ -149,6 +149,31 @@ SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 SUPABASE_BUCKET = os.environ.get("SUPABASE_BUCKET", "print-files")
 SIGNED_URL_TTL_SECONDS = 300
 
+# --- Email (sign-up confirmation) ---
+# With EMAIL_HOST set, mail goes through that SMTP server (Gmail, Brevo, a local mail server on port 25...).
+# Without it, mail is printed in the server console, so a fresh clone works without any mail account.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "0") == "1"
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1" and not EMAIL_USE_SSL
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "PrintQ <noreply@printq.local>"
+# Must a new student confirm their email before logging in? Mail decides, not DEBUG: yes when EMAIL_HOST is set,
+# no when it is empty (nothing could be sent, so nobody gets locked out; a warning is logged at startup).
+# EMAIL_CONFIRMATION_REQUIRED=1 or 0 overrides this. The test suite turns it on only in the tests that check it.
+_required = os.environ.get("EMAIL_CONFIRMATION_REQUIRED", "")
+EMAIL_CONFIRMATION_REQUIRED = (_required == "1") if _required in ("0", "1") else bool(EMAIL_HOST)
+if TESTING:  # a developer's .env must not change the tests; tests that need it use override_settings
+    EMAIL_CONFIRMATION_REQUIRED = False
+EMAIL_CONFIRM_MAX_AGE = 24 * 60 * 60  # seconds a confirmation link stays valid
+EMAIL_RESEND_SECONDS = 60  # least wait between two emails to the same address
+
 # Bootstrap alert classes: Django "error" messages render as alert-danger.
 from django.contrib.messages import constants as message_constants  # noqa: E402
 

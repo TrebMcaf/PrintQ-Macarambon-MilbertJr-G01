@@ -52,7 +52,7 @@ def operator_dashboard(request):
     today = timezone.localdate()
     q = clean_query(request.GET.get("q"))
     counts = dict(Order.objects.values_list("status").annotate(n=Count("order_id")))
-    completed_ids = OrderStatusLog.objects.filter(new_status=Status.COMPLETED, changed_at__date=today).values("order_id")
+    completed_ids = OrderStatusLog.objects.filter(new_status=Status.COMPLETED, changed_at__date=today).exclude(previous_status=Status.COMPLETED).values("order_id")
     completed_today = Order.objects.filter(order_id__in=completed_ids, status=Status.COMPLETED)
     ctx = {
         "shop": Shop.current(),

@@ -185,6 +185,8 @@ def confirm_order(request):
 @operator_required
 def download_item(request, item_id):
     item = get_object_or_404(OrderItem, pk=item_id)
+    if not item.file_url:  # the file was deleted on the student's request
+        raise Http404
     backend = storage.get_backend()
     try:
         url = backend.signed_url(item.file_url, download_name=item.file_name)
@@ -205,15 +207,34 @@ def order_detail(request, order_id):
     qr = None
     if is_owner_student and order.status in QR_STATUSES:
         qr = qr_svg(track_url(request, order), title=f"QR code for order {order.tracking_code}")
+    items = list(order.items.select_related("rate"))
     return render(request, "orders/order_detail.html", {
         "order": order,
         "qr_svg": qr,
-        "items": order.items.select_related("rate"),
+        "items": items,
         "logs": order.status_logs.select_related("changed_by"),
         "can_cancel": order.can_cancel and is_owner_student,
         "can_edit": order.status == Status.PENDING and is_owner_student,
+        "can_delete_files": (is_owner_student or request.user.is_admin)
+                            and order.status in services.FILE_DELETE_STATUSES
+                            and any(i.file_url for i in items),
+        "files_deleted": any(not i.file_url for i in items),
         "live": live_context(request, "auto") if is_owner_student else None,
     })
+
+
+@require_POST
+@login_required
+def delete_files(request, order_id):
+    order = get_object_or_404(Order, pk=order_id)
+    if not request.user.is_admin and not (request.user.is_student and order.user_id == request.user.pk):
+        raise Http404  # someone else's order looks like a missing page
+    try:
+        services.delete_order_files(order.pk, request.user)
+        messages.success(request, f"The files of order {order.tracking_code} were deleted. The order record and its history are kept.")
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(request, _error_text(exc))
+    return redirect("orders:order_detail", order_id=order.pk)
 
 
 @student_required

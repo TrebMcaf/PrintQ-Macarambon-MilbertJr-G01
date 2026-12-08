@@ -1,10 +1,13 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 from django.urls import reverse_lazy
 
+from . import emailconfirm
 from .forms import EmailLoginForm, ProfileForm, SignupForm, save_unique_email
 from .models import User
 
@@ -15,11 +18,62 @@ def signup(request):
     form = SignupForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = save_unique_email(form, form.save)
+        if user and not user.email_confirmed:  # BR-28: confirm the email before the first login
+            request.session[PENDING_KEY] = user.email
+            link = emailconfirm.send_confirmation(request, user)
+            if link is None:
+                messages.warning(request, "Your account was created, but the confirmation email could not be sent. Try again below.")
+            return redirect("accounts:confirm_sent")
         if user:
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, f"Account created. Welcome to PrintQ, {user.full_name}.")
             return redirect("home")
     return render(request, "accounts/signup.html", {"form": form})
+
+
+PENDING_KEY = "printq_pending_confirm"
+
+
+def confirm_sent(request):
+    """'Check your email' page, with a form to ask for a new link."""
+    email = request.session.get(PENDING_KEY, "")
+    return render(request, "accounts/confirm_sent.html", {"email": email})
+
+
+def confirm_email(request, token):
+    try:
+        user = emailconfirm.user_for_token(token)
+    except emailconfirm.LinkInvalid:
+        return render(request, "accounts/confirm_invalid.html", status=400)
+    if not user.email_confirmed:
+        user.email_confirmed = True
+        user.save(update_fields=["email_confirmed"])
+    request.session.pop(PENDING_KEY, None)
+    messages.success(request, "Your email is confirmed. You can log in now.")
+    return redirect("accounts:login")
+
+
+@require_POST
+def confirm_resend(request):
+    email = User.objects.normalize_email((request.POST.get("email") or "").strip())
+    if not email or "@" not in email:
+        messages.error(request, "Enter the email address you signed up with.")
+        return redirect("accounts:confirm_sent")
+    request.session[PENDING_KEY] = email
+    if not emailconfirm.may_resend(email):
+        messages.warning(request, "An email was sent a moment ago. Please wait a minute before asking again.")
+        return redirect("accounts:confirm_sent")
+    user = User.objects.filter(email__iexact=email, role="STUDENT", is_active=True, email_confirmed=False).first()
+    if user:
+        emailconfirm.send_confirmation(request, user)
+    # The same answer whether or not the address exists, so this page cannot be used to find accounts.
+    messages.success(request, "If that address has an account waiting for confirmation, a new email is on its way.")
+    return redirect("accounts:confirm_sent")
+
+
+def privacy(request):
+    """The Privacy Notice. Public, so it can be read before signing up."""
+    return render(request, "accounts/privacy.html")
 
 
 @login_required

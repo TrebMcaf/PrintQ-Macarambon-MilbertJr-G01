@@ -14,6 +14,7 @@ from . import storage
 from .models import (ALLOWED_TRANSITIONS, BindingType, Order, OrderItem, OrderStatusLog, PendingUpload,
                      Status)
 
+FILE_DELETE_STATUSES = (Status.COMPLETED, Status.CANCELLED)
 MAX_FILE_MB = Decimal("25.00")
 UPLOAD_MAX_AGE = timedelta(hours=24)  # an unconfirmed upload older than this is deleted
 PURGE_BATCH = 20
@@ -170,6 +171,36 @@ def update_notes(order_id: int, user, notes: str) -> Order:
     order.notes = notes or None
     order.save(update_fields=["notes", "updated_at"])
     return order
+
+
+REMOVED_FILE_NAME = "File removed"
+
+
+@transaction.atomic
+def delete_order_files(order_id: int, user) -> int:
+    """Delete the stored files and file names of a finished order, on request (data privacy).
+
+    Only the student who placed the order, or an admin, may do this, and only once the order is COMPLETED
+    or CANCELLED. The order, its totals, pages, copies, prices and status history are kept (BR-16). The
+    deletion itself is recorded as a status log row whose previous and new status are the same.
+    Storage is cleared first: if it fails nothing in the database changes, so the request can be retried.
+    """
+    order = Order.objects.select_for_update().get(pk=order_id)
+    owner = user.is_student and order.user_id == user.pk
+    if not (owner or user.is_admin):
+        raise PermissionDenied("You can only delete the files of your own orders.")
+    if order.status not in FILE_DELETE_STATUSES:
+        raise ValidationError("Files can be deleted once the order is completed or cancelled.")
+    items = list(order.items.select_for_update().exclude(file_url=""))
+    if not items:
+        raise ValidationError("The files of this order were already deleted.")
+    if not storage.delete_files([i.file_url for i in items]):
+        raise ValidationError("The files could not be deleted right now. Please try again.")
+    OrderItem.objects.filter(pk__in=[i.pk for i in items]).update(file_name=REMOVED_FILE_NAME, file_url="")
+    OrderStatusLog.objects.create(order=order, changed_by=user, previous_status=order.status,
+                                  new_status=order.status)
+    order.save(update_fields=["updated_at"])
+    return len(items)
 
 
 def record_upload(user, path: str) -> None:

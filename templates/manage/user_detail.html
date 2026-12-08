@@ -14,6 +14,7 @@
   <div class="card-body">
     <dl class="kv">
       <dt>Email</dt><dd>{{ target.email }}</dd>
+      <dt>Email status</dt><dd>{% if target.email_confirmed %}Confirmed{% else %}Not confirmed yet{% endif %}</dd>
       <dt>Contact number</dt><dd>{{ target.phone_number|default:"Not set" }}</dd>
       <dt>Role</dt><dd>{{ target.get_role_display }}</dd>
       <dt>Status</dt><dd>{% if target.is_active %}Active{% else %}Inactive{% endif %}</dd>
@@ -25,6 +26,12 @@
 
 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
   <a class="btn btn-primary" href="{% url 'admin_user_edit' target.pk %}">Edit account</a>
+  {% if not target.email_confirmed %}
+  <form method="post" action="{% url 'admin_user_confirm_email' target.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary">Mark email as confirmed</button>
+  </form>
+  {% endif %}
   {% if can_reset %}
   <a class="btn btn-outline-secondary" href="{% url 'admin_user_password' target.pk %}">Set password</a>
   {% endif %}

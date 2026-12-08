@@ -53,6 +53,10 @@ h1, .h1 { font-size: 2.125rem; font-weight: 700; letter-spacing: -.015em; line-h
 h2, .h2 { font-size: 1.375rem; font-weight: 650; letter-spacing: -.005em; line-height: 1.25; }
 .section-title { margin: 2.25rem 0 .85rem; }
 .lead-sm { font-size: 1.0625rem; color: var(--pq-muted); }
+p, .lead-sm, .form-text { text-wrap: pretty; }
+/* Keyboard focus: one visible ring in the brand colour on everything that can take focus. */
+a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visible, summary:focus-visible,
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--pq-accent); outline-offset: 2px; }
 @media (max-width: 575.98px) {
   h1, .h1 { font-size: 1.75rem; }
   h2, .h2 { font-size: 1.3rem; }
@@ -89,8 +93,12 @@ input[type=file].form-control::file-selector-button { font-weight: 600; color: v
 .app-nav .brand-mark { color: var(--pq-accent); }
 .app-nav .brand-sub { display: block; font-size: .72rem; font-weight: 500; letter-spacing: 0; color: var(--pq-muted); }
 .app-nav .nav-link { color: var(--pq-ink); font-weight: 500; padding: .55rem .75rem; border-radius: var(--bs-border-radius-sm); }
-.app-nav .nav-link:hover { color: var(--pq-accent); background: #f3f1ec; }
-.app-nav .nav-link.active, .app-nav .nav-link[aria-current="page"] { color: var(--pq-accent); background: var(--pq-accent-tint); }
+.app-nav .nav-link:hover { color: var(--pq-accent-dark); background: #f1f5fb; }
+/* The current page: tint plus an underline bar, so it never relies on colour alone and never looks like a hover. */
+.app-nav .nav-link.active, .app-nav .nav-link[aria-current="page"] { color: var(--pq-accent); background: var(--pq-accent-tint); box-shadow: inset 0 -2px 0 var(--pq-accent); }
+@media (prefers-reduced-motion: no-preference) { .app-nav .nav-link { transition: background-color .15s ease-out, color .15s ease-out; } }
+/* Space between the links, so a hovered or current item never touches its neighbour. */
+@media (min-width: 768px) { .app-nav .navbar-nav:not(.auth-nav) { gap: .35rem; } }
 .app-nav .navbar-toggler { border-color: var(--pq-line-strong); padding: .45rem .6rem; }
 .app-nav .user-chip { font-size: .9rem; }
 /* Logged-out header: Log in (outline) and Sign up (filled), same size, clear gap. The current page is
@@ -123,6 +131,7 @@ input[type=file].form-control::file-selector-button { font-weight: 600; color: v
 
 /* Messages */
 .messages .alert { border-width: 1px; }
+.messages .alert:first-child { margin-top: 1rem; }
 .alert-success { --bs-alert-bg: #edf6ef; --bs-alert-border-color: #bcdcc4; --bs-alert-color: #1d5e2f; }
 .alert-danger { --bs-alert-bg: #fdf0ee; --bs-alert-border-color: #f2c9c3; --bs-alert-color: #8f1c13; }
 .alert-info { --bs-alert-bg: var(--pq-accent-tint); --bs-alert-border-color: #c9d6ec; --bs-alert-color: #1b3d70; }
@@ -216,6 +225,11 @@ input[type=file].form-control::file-selector-button { font-weight: 600; color: v
 .site-footer { flex-shrink: 0; margin-top: 3rem; border-top: 1px solid var(--pq-line); background: var(--pq-card);
   color: var(--pq-muted); font-size: .9rem; padding: 1.25rem 0; }
 .site-footer strong { color: var(--pq-ink); }
+.order-search-input { flex: 1 1 13rem; min-width: 0; }
+/* Our table cell class "lead" must not pick up Bootstrap's .lead (larger, light weight). */
+.table td.lead, .table th.lead { font-size: inherit; font-weight: 600; }
+.site-footer a[href^="tel:"] { white-space: nowrap; }
+.footer-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .35rem; }
 
 /* Definition lists (profile) */
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1.5rem; margin: 0; }
