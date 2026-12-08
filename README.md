@@ -68,7 +68,7 @@ Printing never depends on the QR code.
 ## Deployment
 
 - **Deployment link:** https://printq.kinuseka.us (HTTPS, public, no hosting login needed)
-- **Final SRS:** `docs/PrintQ-Macarambon-MilbertJr-G01-SRS.pdf` (and `.docx`)
+- **Final SDD:** `docs/PrintQ-Macarambon-MilbertJr-G01-SDD.pdf` (and `.docx`)
 - **Where it runs:** a self-managed Linux server (not Render or Railway), with the database on a hosted
   PostgreSQL service (Supabase). No SQLite and no local database is used in production.
 
