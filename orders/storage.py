@@ -6,7 +6,8 @@ Supabase Storage REST API:
   upload:     POST {SUPABASE_URL}/storage/v1/object/{bucket}/{path}
   signed url: POST {SUPABASE_URL}/storage/v1/object/sign/{bucket}/{path}  body {"expiresIn": seconds}
   delete:     DELETE {SUPABASE_URL}/storage/v1/object/{bucket}  body {"prefixes": [path, ...]}
-Headers: Authorization: Bearer {SUPABASE_SERVICE_KEY}
+Headers: apikey: {SUPABASE_SERVICE_KEY}, plus Authorization: Bearer {SUPABASE_SERVICE_KEY} when the key is a
+legacy JWT service_role key. A new sb_secret_ key is sent in the apikey header only (see supabase_auth_headers).
 """
 import json
 import logging
@@ -63,10 +64,24 @@ class LocalBackend:
         return None
 
 
+def supabase_auth_headers(key: str) -> dict:
+    """Headers that carry a Supabase server key.
+
+    The legacy ``service_role`` key is a JWT (three dot-separated parts, starting ``eyJ``) and is sent both as
+    the ``apikey`` header and as a Bearer token. The newer ``sb_secret_...`` keys are not JWTs: Supabase says
+    to send them only in the ``apikey`` header, and the API gateway adds the Authorization header itself.
+    """
+    key = (key or "").strip()
+    headers = {"apikey": key}
+    if key.startswith("eyJ") and key.count(".") == 2:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
 class SupabaseBackend:
     def __init__(self, url: str, service_key: str, bucket: str, ttl: int):
-        self.url = url.rstrip("/")
-        self.key = service_key
+        self.url = url.strip().rstrip("/")
+        self.key = (service_key or "").strip()
         self.bucket = bucket
         self.ttl = ttl
 
@@ -78,7 +93,7 @@ class SupabaseBackend:
         content_type: str | None = None,
         extra_headers: dict | None = None,
     ) -> bytes:
-        headers = {"Authorization": f"Bearer {self.key}", "apikey": self.key}
+        headers = supabase_auth_headers(self.key)
         if content_type:
             headers["Content-Type"] = content_type
         if extra_headers:

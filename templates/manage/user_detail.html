@@ -6,6 +6,7 @@
   <h1 class="mb-0">{{ target.full_name }}</h1>
   <span class="badge role {{ target.role }}">{{ target.get_role_display }}</span>
   {% if target.is_active %}<span class="badge status READY">Active</span>{% else %}<span class="badge status CANCELLED">Inactive</span>{% endif %}
+  {% if anonymized %}<span class="badge flag">Anonymized</span>{% endif %}
   {% if target.is_superuser %}<span class="badge flag">Superuser</span>{% endif %}
   {% if is_self %}<span class="badge flag">You</span>{% endif %}
 </div>
@@ -25,8 +26,10 @@
 </div>
 
 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+  {% if not anonymized %}
   <a class="btn btn-primary" href="{% url 'admin_user_edit' target.pk %}">Edit account</a>
-  {% if not target.email_confirmed %}
+  {% endif %}
+  {% if not target.email_confirmed and not anonymized %}
   <form method="post" action="{% url 'admin_user_confirm_email' target.pk %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary">Mark email as confirmed</button>
@@ -51,6 +54,63 @@
 </div>
 {% if locked %}
 <p class="text-muted mt-2 mb-0">Superuser account: role and status are managed in Django admin.</p>
+{% endif %}
+{% if anonymized %}
+<p class="text-muted mt-2 mb-0">This account was anonymized. Its personal details and stored files were permanently removed. The orders below and their history are kept.</p>
+{% endif %}
+
+{% if anonymize_state.0 != 'hidden' %}
+<div class="card mt-4">
+  <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <h2 class="h6 mb-1">Remove personal data</h2>
+      <p class="text-muted mb-0">Permanently removes this person's name, email, contact number and stored files, and keeps their orders for the shop's records.</p>
+      {% if anonymize_state.0 == 'blocked' %}<p class="text-danger mb-0 mt-1">{{ anonymize_state.1 }}</p>{% endif %}
+    </div>
+    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#anonymizeModal"{% if anonymize_state.0 == 'blocked' %} disabled{% endif %}>Anonymize account&hellip;</button>
+  </div>
+</div>
+
+{% if anonymize_state.0 == 'ready' %}
+<div class="modal fade" id="anonymizeModal" tabindex="-1" aria-labelledby="anonymizeTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="{% url 'admin_user_anonymize' target.pk %}" id="anonymizeForm">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="anonymizeTitle">Anonymize {{ target.full_name }}?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="fw-semibold text-danger">This cannot be undone.</p>
+        <p class="mb-1">Permanently removed:</p>
+        <ul>
+          <li>name, email address and contact number</li>
+          <li>order notes</li>
+          <li>the stored files and file names of finished orders, and any unconfirmed uploads</li>
+          <li>the ability to log in (the account is deactivated)</li>
+        </ul>
+        <p class="mb-1">Kept:</p>
+        <ul>
+          <li>every order, its prices, page counts and status history (shown as &ldquo;Deleted user&rdquo;)</li>
+        </ul>
+        <label class="form-label" for="anonymizeConfirm">To confirm, type this account's email: <strong>{{ target.email }}</strong></label>
+        <input class="form-control" id="anonymizeConfirm" name="confirm" type="text" autocomplete="off" spellcheck="false" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger" id="anonymizeGo" disabled>Permanently anonymize</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  (function () {
+    var input = document.getElementById('anonymizeConfirm'), go = document.getElementById('anonymizeGo');
+    var wanted = "{{ target.email|escapejs }}";
+    input.addEventListener('input', function () { go.disabled = input.value.trim().toLowerCase() !== wanted.toLowerCase(); });
+  })();
+</script>
+{% endif %}
 {% endif %}
 
 {% if target.role == 'STUDENT' or orders %}

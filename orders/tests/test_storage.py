@@ -14,6 +14,7 @@ from orders.storage import (
     build_object_path,
     delete_files,
     get_backend,
+    supabase_auth_headers,
 )
 from orders.tests.utils import LocalStorageTestMixin, make_pdf
 
@@ -80,6 +81,43 @@ class SupabaseSignedUrlTests(SimpleTestCase):
         with patch("orders.storage.urllib.request.urlopen", side_effect=err):
             with self.assertRaises(StorageError):
                 self._backend().signed_url("uploads/1/a.pdf")
+
+
+class SupabaseKeyHeaderTests(SimpleTestCase):
+    JWT = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.c2lnbmF0dXJl"
+
+    def test_legacy_jwt_key_is_sent_as_apikey_and_bearer(self):
+        headers = supabase_auth_headers(self.JWT)
+        self.assertEqual(headers["apikey"], self.JWT)
+        self.assertEqual(headers["Authorization"], f"Bearer {self.JWT}")
+
+    def test_new_secret_key_is_sent_only_as_apikey(self):
+        headers = supabase_auth_headers("sb_secret_abc123")
+        self.assertEqual(headers, {"apikey": "sb_secret_abc123"})
+
+    def test_key_with_stray_whitespace_is_trimmed(self):
+        self.assertEqual(supabase_auth_headers("  sb_secret_abc123\n"), {"apikey": "sb_secret_abc123"})
+        self.assertEqual(SupabaseBackend("https://x.supabase.co/ ", " sb_secret_k \n", "b", 300).key, "sb_secret_k")
+
+    def _sent_headers(self, key):
+        backend = SupabaseBackend("https://x.supabase.co", key, "b", 300)
+        with patch("orders.storage.urllib.request.urlopen") as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = (
+                b'{"signedURL": "/object/sign/b/uploads/1/a.pdf?token=t"}'
+            )
+            backend.signed_url("uploads/1/a.pdf")
+            request = urlopen.call_args[0][0]
+        return {name.lower(): value for name, value in request.header_items()}
+
+    def test_request_with_new_key_has_no_authorization_header(self):
+        sent = self._sent_headers("sb_secret_abc123")
+        self.assertEqual(sent["apikey"], "sb_secret_abc123")
+        self.assertNotIn("authorization", sent)
+
+    def test_request_with_legacy_key_keeps_both_headers(self):
+        sent = self._sent_headers(self.JWT)
+        self.assertEqual(sent["apikey"], self.JWT)
+        self.assertEqual(sent["authorization"], f"Bearer {self.JWT}")
 
 
 class MakePdfTests(SimpleTestCase):
